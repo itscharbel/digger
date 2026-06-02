@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>digger</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>digger</h1>
+    <div class="spacer"></div>
+    <span id="spotify-status" class="pill">Spotify: …</span>
+    <button id="connect-spotify" class="btn">Connect Spotify</button>
+    <span id="sc-status" class="pill">SoundCloud: …</span>
+    <button id="open-settings" class="btn ghost">⚙ Settings</button>
+  </header>
+  <p class="disclaimer">digger is a personal-use tool. Use it only for content you have the right to access, and in accordance with your local laws.</p>
+
+  <main>
+    <!-- Library -->
+    <section class="card">
+      <div class="row">
+        <div>
+          <h2>Library</h2>
+          <p id="library-info" class="muted">Loading…</p>
+        </div>
+        <div class="spacer"></div>
+        <button id="browse-library" class="btn ghost">Browse</button>
+        <button id="rescan" class="btn">Rescan</button>
+      </div>
+    </section>
+
+    <!-- Library viewer -->
+    <section id="libview-card" class="card hidden">
+      <div class="row">
+        <h2>Library <span id="libview-badge" class="pill"></span></h2>
+        <div class="spacer"></div>
+        <a id="lib-export" href="/api/library/export" class="btn ghost small-btn">Export .txt</a>
+        <button id="libview-close" class="btn ghost small-btn">Hide</button>
+      </div>
+      <div class="field" style="margin-top:10px">
+        <input id="libview-search" type="text" placeholder="Search artist, title, album or path…" />
+      </div>
+      <p id="libview-count" class="muted small" style="margin-top:6px"></p>
+      <table class="libview-table">
+        <thead>
+          <tr><th>Artist</th><th>Title</th><th>Album</th><th>Path</th></tr>
+        </thead>
+        <tbody id="libview-body"></tbody>
+      </table>
+      <div class="row gap" style="margin-top:12px">
+        <button id="libview-prev" class="btn ghost small-btn" disabled>← Prev</button>
+        <span id="libview-page" class="muted small"></span>
+        <button id="libview-next" class="btn ghost small-btn">Next →</button>
+      </div>
+    </section>
+
+    <!-- Engine (slskd) -->
+    <section class="card">
+      <div class="row">
+        <div>
+          <h2>Download engine <span id="engine-pill" class="pill">…</span></h2>
+          <p id="engine-info" class="muted">Soulseek (slskd), managed by digger.</p>
+        </div>
+        <div class="spacer"></div>
+        <button id="engine-start" class="btn primary">Start</button>
+        <button id="engine-stop" class="btn ghost hidden">Stop</button>
+      </div>
+      <div id="engine-progress" class="bar hidden"><div id="engine-fill" class="fill"></div></div>
+    </section>
+
+    <!-- Match -->
+    <section class="card">
+      <h2>Find missing tracks</h2>
+      <div class="field">
+        <label for="playlist">Playlist URL — Spotify or SoundCloud</label>
+        <input id="playlist" type="text" placeholder="https://open.spotify.com/playlist/… or https://soundcloud.com/…" />
+      </div>
+      <div class="row gap">
+        <label class="checkbox"><input id="liked" type="checkbox" /> Include Liked Songs</label>
+        <div class="spacer"></div>
+        <label class="inline">Threshold <input id="threshold" type="number" min="0" max="100" value="85" /></label>
+        <button id="go" class="btn primary">Go</button>
+      </div>
+    </section>
+
+    <!-- Progress -->
+    <section id="progress-card" class="card hidden">
+      <p id="progress-label" class="muted">Working…</p>
+      <div class="bar"><div id="progress-fill" class="fill"></div></div>
+    </section>
+
+    <!-- Results -->
+    <section id="results-card" class="card hidden">
+      <div class="counts">
+        <span class="count ok">✓ <b id="c-matched">0</b> matched</span>
+        <span class="count warn">⚠ <b id="c-uncertain">0</b> uncertain</span>
+        <span class="count bad">✗ <b id="c-unmatched">0</b> missing</span>
+        <div class="spacer"></div>
+        <button id="download-all" class="btn primary">Download all missing</button>
+      </div>
+      <div class="format-row">
+        <span class="format-label">Formats</span>
+        <label class="fmt-check"><input type="checkbox" class="fmt" value="flac" checked /> FLAC</label>
+        <label class="fmt-check"><input type="checkbox" class="fmt" value="wav"  checked /> WAV</label>
+        <label class="fmt-check"><input type="checkbox" class="fmt" value="mp3"  checked /> MP3</label>
+        <label class="fmt-check"><input type="checkbox" class="fmt" value="m4a"  checked /> M4A</label>
+        <label class="fmt-check"><input type="checkbox" class="fmt" value="ogg"  checked /> OGG</label>
+      </div>
+      <ul id="missing-list" class="track-list"></ul>
+    </section>
+
+    <!-- Downloads transfer panel -->
+    <section id="downloads-card" class="card hidden">
+      <div class="row">
+        <h2>Downloads <span id="downloads-badge" class="pill"></span></h2>
+        <div class="spacer"></div>
+        <button id="downloads-toggle" class="btn ghost small-btn">Hide</button>
+      </div>
+      <div id="downloads-body">
+        <table id="transfers-table" class="transfers">
+          <thead>
+            <tr>
+              <th>File</th><th>From</th><th>State</th><th>Progress</th><th>Speed</th>
+            </tr>
+          </thead>
+          <tbody id="transfers-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings modal -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-box">
+      <h2>Settings</h2>
+      <p class="muted small">
+        You need a free Spotify app at
+        <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com</a>.
+        Add this redirect URI to it: <code id="redirect-uri">…</code>
+      </p>
+      <div class="field"><label>Spotify Client ID</label><input id="s-client-id" type="text" /></div>
+      <div class="field"><label>Spotify Client Secret</label><input id="s-client-secret" type="password" /></div>
+      <div class="field">
+        <label>Music folders (comma-separated)</label>
+        <div class="field-row">
+          <input id="s-library-dirs" type="text" placeholder="~/Music" />
+          <button type="button" class="btn ghost small-btn" onclick="openBrowser('s-library-dirs','append')">Browse</button>
+        </div>
+      </div>
+
+      <h3 class="section-head">SoundCloud auth <span class="muted small">(optional)</span></h3>
+      <p class="muted small">Provide one of the options below to get full playlist metadata (like Spotify). Without auth, digger falls back to flat extraction and tries to resolve unresolved tracks individually.</p>
+      <p class="muted small"><b>Option A — OAuth token:</b> open SoundCloud in your browser, open DevTools → Application → Local Storage → soundcloud.com, copy the value of <code>oauth_token</code>.</p>
+      <div class="field"><label>SoundCloud OAuth token</label><input id="s-sc-token" type="password" placeholder="oauth-…" /></div>
+      <p class="muted small"><b>Option B — Cookie file:</b> export your browser cookies for soundcloud.com as a Netscape-format <code>.txt</code> file (e.g. using the "Get cookies.txt LOCALLY" extension), then paste the file path below.</p>
+      <div class="field">
+        <label>Cookie file path</label>
+        <div class="field-row">
+          <input id="s-sc-cookies" type="text" placeholder="/Users/you/soundcloud-cookies.txt" />
+          <button type="button" class="btn ghost small-btn" onclick="openBrowser('s-sc-cookies','file')">Browse</button>
+        </div>
+      </div>
+
+      <h3 class="section-head">Soulseek account</h3>
+      <p class="muted small">Your real Soulseek login — digger uses it to run the download engine.
+        Don't have one? Create a free account in the Nicotine+ or Soulseek client.</p>
+      <div class="field"><label>Soulseek username</label><input id="s-slsk-user" type="text" /></div>
+      <div class="field"><label>Soulseek password</label><input id="s-slsk-pass" type="password" /></div>
+      <div class="field">
+        <label>Download folder</label>
+        <div class="field-row">
+          <input id="s-downloads" type="text" placeholder="~/.digger/slskd/downloads" />
+          <button type="button" class="btn ghost small-btn" onclick="openBrowser('s-downloads','replace')">Browse</button>
+        </div>
+      </div>
+      <label class="checkbox"><input id="s-managed" type="checkbox" checked /> Let digger manage slskd for me</label>
+
+      <h3 class="section-head">Download preferences</h3>
+      <div class="field">
+        <label>Preferred format</label>
+        <select id="s-format-pref">
+          <option value="any">Any (best available)</option>
+          <option value="flac">FLAC first</option>
+          <option value="mp3">MP3 first</option>
+          <option value="m4a">M4A first</option>
+          <option value="wav">WAV first</option>
+          <option value="ogg">OGG first</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Minimum bitrate (kbps, 0 = any)</label>
+        <input id="s-min-bitrate" type="number" min="0" max="9999" placeholder="0" />
+      </div>
+      <label class="checkbox" style="margin-top:10px"><input id="s-organize" type="checkbox" /> Organize into Artist / Album folders</label>
+      <label class="checkbox" style="margin-top:8px"><input id="s-playlist-folder" type="checkbox" /> Group downloads by playlist name</label>
+      <div class="field">
+        <label>Download source</label>
+        <select id="s-download-source">
+          <option value="both">Soulseek + SoundCloud fallback (recommended)</option>
+          <option value="soulseek">Soulseek only</option>
+          <option value="soundcloud">SoundCloud only</option>
+        </select>
+      </div>
+
+      <details class="advanced">
+        <summary>Advanced</summary>
+        <div class="field">
+          <label>Folders to share (comma-separated, optional)</label>
+          <div class="field-row">
+            <input id="s-share-dirs" type="text" placeholder="(none — sharing off)" />
+            <button type="button" class="btn ghost small-btn" onclick="openBrowser('s-share-dirs','append')">Browse</button>
+          </div>
+        </div>
+        <div class="field"><label>slskd web URL</label><input id="s-slskd-url" type="text" placeholder="http://localhost:5030" /></div>
+        <div class="field"><label>slskd web username</label><input id="s-slskd-user" type="text" placeholder="slskd" /></div>
+        <div class="field"><label>slskd web password</label><input id="s-slskd-pass" type="password" placeholder="slskd" /></div>
+      </details>
+      <div class="row gap">
+        <div class="spacer"></div>
+        <button id="settings-cancel" class="btn ghost">Cancel</button>
+        <button id="settings-save" class="btn primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Soulseek picker modal -->
+  <div id="picker-modal" class="modal hidden">
+    <div class="modal-box wide">
+      <h2 id="picker-title">Choose a file</h2>
+      <p id="picker-status" class="muted">Searching…</p>
+      <table class="picker"><tbody id="picker-rows"></tbody></table>
+      <div class="row"><div class="spacer"></div><button id="picker-close" class="btn ghost">Close</button></div>
+    </div>
+  </div>
+
+  <!-- Download recap modal -->
+  <div id="recap-modal" class="modal hidden">
+    <div class="modal-box wide">
+      <h2>Download recap</h2>
+      <div id="recap-summary" class="recap-summary"></div>
+      <table class="recap-table">
+        <thead><tr><th>Track</th><th>Artist</th><th>Result</th></tr></thead>
+        <tbody id="recap-body"></tbody>
+      </table>
+      <div class="row" style="margin-top:16px">
+        <div class="spacer"></div>
+        <button id="recap-close" class="btn primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Folder browser modal -->
+  <div id="browser-modal" class="modal hidden">
+    <div class="modal-box">
+      <h2>Choose a folder</h2>
+      <div class="browser-path" id="browser-path"></div>
+      <div class="row gap" style="margin-top:10px">
+        <button id="browser-up" class="btn ghost small-btn">↑ Up</button>
+        <button id="browser-home" class="btn ghost small-btn">⌂ Home</button>
+        <div class="spacer"></div>
+        <button id="browser-mkdir" class="btn ghost small-btn">+ New folder</button>
+      </div>
+      <ul id="browser-list" class="browser-list"></ul>
+      <div class="row gap" style="margin-top:14px">
+        <div class="spacer"></div>
+        <button id="browser-cancel" class="btn ghost">Cancel</button>
+        <button id="browser-select" class="btn primary">Select this folder</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

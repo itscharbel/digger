@@ -1,0 +1,15 @@
+spotipy>=2.24
+mutagen>=1.47
+rapidfuzz>=3.9
+rich>=13.7
+click>=8.1
+python-dotenv>=1.0
+requests>=2.31
+tqdm>=4.66
+# web UI (optional; also available via `pip install '.[web]'`)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+# dev (optional; also available via `pip install '.[dev]'`)
+pytest>=8.0
+ruff>=0.4
+httpx>=0.27

@@ -1,0 +1,15 @@
+{
+  "spotify": [
+    {"title": "Creep", "artists": ["Radiohead"], "album": "Pablo Honey", "duration_ms": 238000, "uri": "spotify:track:001"},
+    {"title": "Music Is Math", "artists": ["Boards of Canada"], "album": "Geogaddi", "duration_ms": 266000, "uri": "spotify:track:002"},
+    {"title": "God Only Knows", "artists": ["The Beach Boys"], "album": "Pet Sounds", "duration_ms": 173000, "uri": "spotify:track:003"},
+    {"title": "Mr. Brightside", "artists": ["The Killers"], "album": "Hot Fuss", "duration_ms": 222000, "uri": "spotify:track:004"},
+    {"title": "Alright", "artists": ["Kendrick Lamar"], "album": "To Pimp a Butterfly", "duration_ms": 219000, "uri": "spotify:track:005"}
+  ],
+  "local": [
+    {"path": "/music/radiohead/creep.mp3", "title": "Creep", "artist": "Radiohead", "album": "Pablo Honey", "mtime": 1700000000.0},
+    {"path": "/music/boc/music_is_math.flac", "title": "music is math", "artist": "boards of canada", "album": "geogaddi", "mtime": 1700000001.0},
+    {"path": "/music/misc/god only knows - beach boys.mp3", "title": "God Only Knows", "artist": "", "album": "", "mtime": 1700000002.0},
+    {"path": "/music/misc/mr brightside.mp3", "title": "Mr Brightside", "artist": "The Killers", "album": "", "mtime": 1700000003.0}
+  ]
+}
