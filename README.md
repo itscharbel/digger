@@ -1,9 +1,12 @@
 # digger
 
-> **For educational and personal use only.** digger is designed to help you match your
-> own Spotify or SoundCloud library against audio files you already own, and to find
-> files you are legally entitled to have. It is not intended to facilitate copyright
-> infringement. Use responsibly and in accordance with your local laws.
+> **Educational and personal use only.** digger is a study project demonstrating API
+> integration, fuzzy matching, and local media management. The author does not host,
+> store, or distribute any copyrighted content and accepts no liability for how you use
+> this tool. You are solely responsible for ensuring your use complies with the laws of
+> your jurisdiction and the Terms of Service of any platform you connect to.
+> **Only use digger to access content you are legally entitled to access.**
+> See [DISCLAIMER.md](DISCLAIMER.md) for the full legal notice.
 
 Match your **Spotify** or **SoundCloud** playlists against your local audio files, then
 fill the gaps by downloading the missing tracks from
