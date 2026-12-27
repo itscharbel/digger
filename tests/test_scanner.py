@@ -6,7 +6,7 @@ from mutagen.aiff import AIFF
 from mutagen.id3 import TIT2, TPE1, TSRC
 from mutagen.wave import WAVE
 
-from digger.library.scanner import _parse_stem, scan_dirs
+from digger.services.scan import _parse_stem, scan_dirs
 
 
 def _write_aiff(path):
@@ -40,7 +40,7 @@ def test_scan_reads_tags_of_uncompressed_files(tmp_path, name, write, tagger):
     audio.tags.add(TSRC(encoding=3, text=["USUM70900001"]))
     audio.save()
 
-    [track] = scan_dirs([tmp_path], show_progress=False)
+    [track] = scan_dirs([tmp_path])
 
     assert (track.title, track.artist, track.isrc) == ("حبيبي", "Fairuz", "USUM70900001")
     assert track.duration == 1.0
@@ -48,7 +48,7 @@ def test_scan_reads_tags_of_uncompressed_files(tmp_path, name, write, tagger):
 
 def test_untagged_aiff_falls_back_to_the_file_name(tmp_path):
     _write_aiff(tmp_path / "Artist - Song.aiff")
-    [track] = scan_dirs([tmp_path], show_progress=False)
+    [track] = scan_dirs([tmp_path])
     assert (track.title, track.artist) == ("Artist - Song", "")
 
 

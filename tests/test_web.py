@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-import digger.core as core
+import digger.services.scan as scan_service
 from digger.config import Settings
 from digger.web.app import create_app
 
@@ -54,7 +54,7 @@ def test_scan_job_streams_progress(client, monkeypatch):
         on_progress({"stage": "scan", "done": 2, "total": 2})
         return {"added": 2, "updated": 0, "removed": 0}
 
-    monkeypatch.setattr(core, "scan_library", fake_scan)
+    monkeypatch.setattr(scan_service, "scan_library", fake_scan)
 
     job_id = c.post("/api/scan").json()["job_id"]
     events = []

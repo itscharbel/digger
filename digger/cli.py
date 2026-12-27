@@ -4,17 +4,33 @@ from pathlib import Path
 
 import click
 from rich.console import Console
+from tqdm import tqdm
 
 from digger.config import ConfigError, Settings
-from digger.core import DEFAULT_MAX_AGE
+from digger.services.scan import DEFAULT_MAX_AGE
 
 console = Console()
+
+
+_bar = None
+
+
+def _scan_bar(done: int, total: int) -> None:
+    global _bar
+    if _bar is None:
+        _bar = tqdm(total=total, desc="Scanning", unit="file")
+    _bar.update(done - _bar.n)
+    if done >= total:
+        _bar.close()
+        _bar = None
 
 
 def _cli_progress(event: dict) -> None:
     """Render core progress events as the CLI's familiar console output."""
     stage = event.get("stage")
-    if stage == "scan_initial":
+    if stage == "scan":
+        _scan_bar(event["done"], event["total"])
+    elif stage == "scan_initial":
         console.print("[dim]No index found. Running initial scan…[/dim]")
     elif stage == "scan_done":
         console.print(
@@ -67,7 +83,7 @@ def main() -> None:
 @click.option("--db", default=None, help="Path to SQLite index (overrides DB_PATH env var)")
 def scan(dirs: tuple[str, ...], db: str | None) -> None:
     """Scan DIRS for audio files and update the local index."""
-    from digger.core import scan_library
+    from digger.services.scan import scan_library
 
     settings = Settings()
     if db:
@@ -78,7 +94,7 @@ def scan(dirs: tuple[str, ...], db: str | None) -> None:
         raise click.UsageError("No directories to scan. Pass dirs or set LIBRARY_DIRS in .env.")
 
     console.print(f"Scanning {len(scan_dirs_list)} director(y/ies)…")
-    stats = scan_library(settings, scan_dirs_list, show_progress=True)
+    stats = scan_library(settings, scan_dirs_list, on_progress=_cli_progress)
     console.print(
         f"[green]Done.[/green] "
         f"{stats['added']} added, {stats['updated']} updated, {stats['removed']} removed."
@@ -103,8 +119,9 @@ def match(
     max_age: int,
 ) -> None:
     """Fetch Spotify tracks and match against the local index."""
-    from digger.core import collect_spotify_tracks, run_match, smart_scan
     from digger.report.renderer import render_report
+    from digger.services.match import collect_spotify_tracks, run_match
+    from digger.services.scan import smart_scan
     from digger.storage.tracks import all_tracks, duplicate_tracks
 
     if not playlist and not liked_songs:
@@ -119,7 +136,7 @@ def match(
 
     smart_scan(
         settings, skip=skip_scan, force=force_scan, max_age_minutes=max_age,
-        confirm=_confirm, show_progress=True, on_progress=_cli_progress,
+        confirm=_confirm, on_progress=_cli_progress,
     )
 
     local = all_tracks(settings.db_path)
@@ -163,10 +180,11 @@ def download(
     max_age: int,
 ) -> None:
     """Match tracks then queue unmatched ones via slskd (interactive by default)."""
-    from digger.acquire.soulseek.client import SlskdClient, SlskdError
-    from digger.acquire.soulseek.downloader import download_auto, download_interactive
-    from digger.core import collect_spotify_tracks, run_match, smart_scan
+    from digger.acquire.soulseek.downloader import download_interactive
     from digger.report.renderer import render_report
+    from digger.services import acquire as dl
+    from digger.services.match import collect_spotify_tracks, run_match
+    from digger.services.scan import smart_scan
     from digger.storage.tracks import all_tracks
 
     if not playlist and not liked_songs:
@@ -187,7 +205,7 @@ def download(
 
     smart_scan(
         settings, skip=skip_scan, force=force_scan, max_age_minutes=max_age,
-        confirm=_confirm, show_progress=True, on_progress=_cli_progress,
+        confirm=_confirm, on_progress=_cli_progress,
     )
 
     local = all_tracks(settings.db_path)
@@ -209,19 +227,44 @@ def download(
         return
 
     try:
-        slskd = SlskdClient(settings.slskd_url, settings.slskd_username, settings.slskd_password)
-    except SlskdError as exc:
-        raise click.ClickException(str(exc)) from exc
-    if not slskd.health_check():
-        raise click.ClickException(
-            f"Cannot reach slskd at {settings.slskd_url}. Is it running?"
-        )
+        client = dl.connect(settings)
+    except dl.SlskdError as exc:
+        raise click.ClickException(f"{exc} Is it running?") from exc
 
     console.print(f"\n[bold]{len(unmatched)}[/bold] unmatched tracks — starting download session.\n")
     if auto_download:
-        download_auto(unmatched, slskd)
+        _auto_download(unmatched, client)
     else:
-        download_interactive(unmatched, slskd)
+        download_interactive(unmatched, client)
+
+
+def _auto_download(tracks: list, client) -> None:
+    from digger.services import acquire as dl
+
+    skipped: list[str] = []
+
+    def _report(event: dict) -> None:
+        if event["status"] == "searching":
+            return
+        console.print(
+            f"[bold cyan][{event['done']}/{event['total']}][/bold cyan] {event['track']}", end=" … ")
+        if event["status"] == "queued":
+            best = event["candidate"]
+            fname = best["filename"].split("\\")[-1].split("/")[-1]
+            console.print(f"[green]queued[/green] {fname} from [bold]{best['username']}[/bold]")
+            return
+        if event["status"] == "skipped":
+            console.print("[yellow]no results, skipped[/yellow]")
+        else:
+            what = "queue failed" if event.get("queue_failed") else "search error"
+            console.print(f"[red]{what}: {event['error']}[/red]")
+        skipped.append(event["playlist_track"])
+
+    dl.acquire(tracks, soulseek=dl.SoulseekSource(client), on_progress=_report)
+    if skipped:
+        console.print(f"\n[yellow]Skipped {len(skipped)} track(s):[/yellow]")
+        for s in skipped:
+            console.print(f"  [dim]• {s}[/dim]")
 
 
 @main.command()

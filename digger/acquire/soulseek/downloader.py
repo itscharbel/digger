@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-
 from rich import box
 from rich.console import Console
 from rich.table import Table
@@ -10,11 +8,6 @@ from digger.acquire.soulseek.client import SlskdClient
 from digger.domain.track import Track
 
 console = Console()
-
-# Parallelism for bulk (auto / web) searches. slskd handles concurrent searches fine;
-# keep the pool small to stay polite to the Soulseek network.
-_SEARCH_WORKERS = 4
-
 
 _DEFAULT_FORMAT_RANK = {".flac": 4, ".wav": 3, ".m4a": 2, ".mp3": 1, ".ogg": 0}
 
@@ -108,54 +101,6 @@ def best_match(
     responses = client.search(f"{track.primary_artist} {track.title}")
     files = _flatten_results(responses, format_pref, min_bitrate, allowed_formats)
     return files[0] if files else None
-
-
-def download_auto(
-    tracks: list[Track],
-    client: SlskdClient,
-    format_pref: str = "any",
-    min_bitrate: int = 0,
-) -> None:
-    """Queue the best result for each track automatically, skipping tracks with no results.
-
-    Searches run in parallel (slow network round-trips); results are then reported and
-    queued in the original track order.
-    """
-    if not tracks:
-        console.print("[dim]No tracks to download.[/dim]")
-        return
-
-    with ThreadPoolExecutor(max_workers=_SEARCH_WORKERS) as pool:
-        # Preserve input order so the report reads top-to-bottom like the playlist.
-        searched = list(pool.map(lambda t: _safe_best_match(t, client, format_pref, min_bitrate), tracks))
-
-    skipped: list[str] = []
-    for i, (track, outcome) in enumerate(zip(tracks, searched, strict=True), 1):
-        query = f"{track.primary_artist} {track.title}"
-        console.print(f"[bold cyan][{i}/{len(tracks)}][/bold cyan] {query}", end=" … ")
-
-        best, error = outcome
-        if error is not None:
-            console.print(f"[red]search error: {error}[/red]")
-            skipped.append(str(track))
-            continue
-        if best is None:
-            console.print("[yellow]no results, skipped[/yellow]")
-            skipped.append(str(track))
-            continue
-
-        fname = best["filename"].split("\\")[-1].split("/")[-1]
-        try:
-            client.queue_download(best["username"], best["filename"], best["size"])
-            console.print(f"[green]queued[/green] {fname} from [bold]{best['username']}[/bold]")
-        except Exception as exc:
-            console.print(f"[red]queue failed: {exc}[/red]")
-            skipped.append(str(track))
-
-    if skipped:
-        console.print(f"\n[yellow]Skipped {len(skipped)} track(s):[/yellow]")
-        for s in skipped:
-            console.print(f"  [dim]• {s}[/dim]")
 
 
 def _safe_best_match(

@@ -1,4 +1,4 @@
-"""Local web UI for digger — a thin FastAPI layer over ``digger.core``.
+"""Local web UI for digger — a thin FastAPI layer over ``digger.services.match``.
 
 Long-running work (scan, match, bulk download) runs in background threads that
 push progress events onto a per-job queue; the browser consumes them over
@@ -10,11 +10,9 @@ from __future__ import annotations
 import json
 import logging
 import queue
-import shutil
 import threading
 import uuid
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -28,90 +26,15 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
-from digger.acquire.soulseek.transfers import flatten_transfers
 from digger.config import ConfigError, Settings
+from digger.domain.track import Track
+from digger.services import acquire as dl
+from digger.services import settings as prefs
+from digger.services.organize import DownloadOrganizer
 
 logger = logging.getLogger(__name__)
 
-# Characters unsafe for filesystem path components.
-_PATH_UNSAFE = set(r'\/:*?"<>|')
-
-
-def _safe_name(name: str) -> str:
-    cleaned = "".join(c for c in name if c not in _PATH_UNSAFE).strip(". ")
-    return cleaned[:64] or "_"
-
 _STATIC = Path(__file__).parent / "static"
-
-_AUDIO_EXTS = {".flac", ".wav", ".mp3", ".m4a", ".ogg"}
-
-
-# ----------------------------------------------------------------------- organizer
-
-
-class DownloadOrganizer:
-    """Watches the downloads directory and moves completed files into Artist/Album/ folders."""
-
-    def __init__(self, settings: Settings) -> None:
-        self._settings = settings
-        self._active_batches: set[str] = set()
-        self._lock = threading.Lock()
-
-    def maybe_start(self, batch_id: str) -> None:
-        """Start a background organizer thread for this batch if not already running."""
-        if not self._settings.download_organize:
-            return
-        with self._lock:
-            if batch_id in self._active_batches:
-                return
-            self._active_batches.add(batch_id)
-        threading.Thread(target=self._run, args=(batch_id,), daemon=True).start()
-
-    def _run(self, batch_id: str) -> None:
-        import time
-        seen: set[Path] = set()
-        deadline = time.monotonic() + 600  # watch for up to 10 minutes per batch
-        while time.monotonic() < deadline:
-            time.sleep(5)
-            try:
-                self._sweep(seen)
-            except Exception as exc:
-                logger.warning("Organizer sweep error (batch %s): %s", batch_id, exc)
-        with self._lock:
-            self._active_batches.discard(batch_id)
-
-    def _sweep(self, seen: set[Path]) -> None:
-        dl_dir = self._settings.slskd_downloads_dir
-        if not dl_dir.exists():
-            return
-        for f in dl_dir.rglob("*"):
-            if f.suffix.lower() not in _AUDIO_EXTS or not f.is_file():
-                continue
-            if f in seen:
-                continue
-            seen.add(f)
-            self._organize(f)
-
-    def _organize(self, path: Path) -> None:
-        try:
-            from mutagen import File as MutagenFile
-            audio = MutagenFile(path, easy=True)
-            if audio is None:
-                return
-            tags = audio.tags or {}
-            artist = (tags.get("artist") or tags.get("albumartist") or ["Unknown Artist"])[0]
-            album = (tags.get("album") or [""])[0]
-            artist_dir = self._settings.slskd_downloads_dir / _safe_name(str(artist))
-            dest_dir = artist_dir / _safe_name(str(album)) if album else artist_dir
-            dest_dir.mkdir(parents=True, exist_ok=True)
-            dest = dest_dir / path.name
-            if dest == path or dest.exists():
-                return
-            shutil.move(str(path), str(dest))
-            logger.info("Organized: %s → %s", path.name, dest.relative_to(self._settings.slskd_downloads_dir))
-        except Exception as exc:
-            logger.warning("Failed to organize %s: %s", path.name, exc)
-
 
 # --------------------------------------------------------------------------- jobs
 
@@ -194,26 +117,6 @@ def _results_payload(results: list) -> dict:
 
 def _env_path() -> Path:
     return Path.cwd() / ".env"
-
-
-def _write_env(updates: dict[str, str]) -> None:
-    """Merge key=value pairs into the project .env file."""
-    path = _env_path()
-    lines = path.read_text().splitlines() if path.exists() else []
-    keys = set(updates)
-    out: list[str] = []
-    seen: set[str] = set()
-    for line in lines:
-        if "=" in line and not line.lstrip().startswith("#"):
-            key = line.split("=", 1)[0].strip()
-            if key in keys:
-                out.append(f"{key}={updates[key]}")
-                seen.add(key)
-                continue
-        out.append(line)
-    for key in keys - seen:
-        out.append(f"{key}={updates[key]}")
-    path.write_text("\n".join(out) + "\n")
 
 
 # ------------------------------------------------------------------------ app
@@ -325,7 +228,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/scan")
     def scan(body: dict | None = None):
-        from digger.core import scan_library
+        from digger.services.scan import scan_library
 
         if not settings.library_dirs:
             raise HTTPException(400, "No library directories configured. Set them in Settings.")
@@ -337,7 +240,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/match")
     def match(body: dict):
-        from digger.core import collect_spotify_tracks, run_match
+        from digger.services.match import collect_spotify_tracks, run_match
         from digger.sources.soundcloud import is_soundcloud_url
 
         playlists = tuple(body.get("playlists") or [])
@@ -375,17 +278,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/search")
     def search(query: str):
-        from digger.acquire.soulseek.downloader import _flatten_results
-
         client = _get_slskd()
         try:
-            responses = client.search(query)
+            return {"results": dl.search_soulseek(client, query)}
         except Exception as exc:
             raise HTTPException(502, f"slskd search failed: {exc}") from exc
-        files = _flatten_results(responses)
-        for f in files:
-            f["display"] = f["filename"].split("\\")[-1].split("/")[-1]
-        return {"results": files}
 
     @app.post("/api/download/queue")
     def queue_one(body: dict):
@@ -404,166 +301,42 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             client = _get_slskd()
             raw = client.transfers()
-            return {"transfers": flatten_transfers(raw)}
+            return {"transfers": dl.flatten_transfers(raw)}
         except Exception:
             return {"transfers": []}
 
     @app.post("/api/download/auto")
     def download_auto(body: dict):
-        from digger.acquire.soulseek.downloader import _safe_best_match
-        from digger.domain.track import Track as SpotifyTrack
-
         items = body.get("tracks") or []
-        playlist_name = body.get("playlist_name") or None
         if not items:
             raise HTTPException(400, "No tracks provided.")
-
+        playlist_name = body.get("playlist_name") or None
         source = settings.download_source  # "soulseek" | "soundcloud" | "both"
-        mb = settings.download_min_bitrate
-
-        # allowed_formats from the per-download checklist; fall back to global pref.
-        _FORMAT_RANK = ["flac", "wav", "mp3", "m4a", "ogg"]
-        raw_allowed = body.get("allowed_formats") or None
-        if raw_allowed:
-            allowed = [f for f in _FORMAT_RANK if f in raw_allowed]  # keep quality order
-            fp = allowed[0] if allowed else settings.download_format_pref
-        else:
-            allowed = None
-            fp = settings.download_format_pref
+        fp, allowed = dl.format_choice(body.get("allowed_formats"), settings.download_format_pref)
 
         # Only connect to slskd when it's actually needed.
-        slsk_client = None
-        if source in ("soulseek", "both"):
-            slsk_client = _get_slskd()
-
+        client = _get_slskd() if source in ("soulseek", "both") else None
         tracks = [
-            SpotifyTrack(
-                title=it.get("title", ""),
-                artists=(it.get("artist", ""),),
-                album="",
-                duration_ms=0,
-                uri=it.get("uri", ""),
-            )
+            Track(title=it.get("title", ""), artists=(it.get("artist", ""),), album="",
+                  duration_ms=0, uri=it.get("uri", ""))
             for it in items
         ]
-
         batch_id = uuid.uuid4().hex
 
         def target(on_progress):
-            queued, skipped, sc_downloaded = 0, 0, 0
-            total = len(tracks)
-
-            # Phase 1: run Soulseek searches in parallel when needed.
-            soulseek_outcomes: list[tuple[dict | None, str | None]] = [(None, None)] * total
-            if source in ("soulseek", "both") and slsk_client:
-                with ThreadPoolExecutor(max_workers=4) as pool:
-                    future_to_idx = {
-                        pool.submit(_safe_best_match, t, slsk_client, fp, mb, allowed): i
-                        for i, t in enumerate(tracks)
-                    }
-                    search_done = 0
-                    for future in as_completed(future_to_idx):
-                        idx = future_to_idx[future]
-                        soulseek_outcomes[idx] = future.result()
-                        search_done += 1
-                        slabel = f"{tracks[idx].primary_artist} {tracks[idx].title}".strip()
-                        on_progress({"stage": "auto", "done": search_done, "total": total,
-                                     "track": slabel, "status": "searching"})
-
-            sc_downloader = None
-            if source in ("soundcloud", "both"):
-                from digger.acquire.soundcloud import SoundCloudDownloader
-                sc_downloader = SoundCloudDownloader(settings)
-
-            for i, track in enumerate(tracks, 1):
-                label = f"{track.primary_artist} {track.title}".strip()
-                best, slsk_error = soulseek_outcomes[i - 1]
-
-                if source == "soulseek":
-                    # Soulseek only — existing behaviour.
-                    if best is None:
-                        skipped += 1
-                        on_progress({"stage": "auto", "done": i, "total": total,
-                                     "track": label, "status": "skipped" if slsk_error is None else "error",
-                                     "error": slsk_error})
-                        continue
-                    try:
-                        slsk_client.queue_download(best["username"], best["filename"], best["size"])
-                        queued += 1
-                        on_progress({"stage": "auto", "done": i, "total": total,
-                                     "track": label, "status": "queued"})
-                    except Exception as exc:
-                        skipped += 1
-                        on_progress({"stage": "auto", "done": i, "total": total,
-                                     "track": label, "status": "error", "error": str(exc)})
-
-                elif source == "soundcloud":
-                    # SoundCloud only.
-                    on_progress({"stage": "auto", "done": i, "total": total,
-                                 "track": label, "status": "searching_sc"})
-                    sc_results = sc_downloader.search(f"{track.primary_artist} {track.title}")
-                    if not sc_results:
-                        skipped += 1
-                        on_progress({"stage": "auto", "done": i, "total": total,
-                                     "track": label, "status": "skipped"})
-                        continue
-                    try:
-                        sc_downloader.download(
-                            sc_results[0]["url"],
-                            settings.slskd_downloads_dir,
-                            playlist_name=playlist_name,
-                            on_progress=on_progress,
-                        )
-                        sc_downloaded += 1
-                        on_progress({"stage": "auto", "done": i, "total": total,
-                                     "track": label, "status": "downloaded"})
-                    except Exception as exc:
-                        skipped += 1
-                        on_progress({"stage": "auto", "done": i, "total": total,
-                                     "track": label, "status": "error", "error": str(exc)})
-
-                else:  # "both" — Soulseek first, SoundCloud fallback
-                    if best is not None:
-                        try:
-                            slsk_client.queue_download(best["username"], best["filename"], best["size"])
-                            queued += 1
-                            on_progress({"stage": "auto", "done": i, "total": total,
-                                         "track": label, "status": "queued"})
-                        except Exception as exc:
-                            skipped += 1
-                            on_progress({"stage": "auto", "done": i, "total": total,
-                                         "track": label, "status": "error", "error": str(exc)})
-                    else:
-                        # SoundCloud fallback.
-                        logger.info("SoundCloud fallback: %s", label)
-                        on_progress({"stage": "auto", "done": i, "total": total,
-                                     "track": label, "status": "sc_fallback"})
-                        sc_results = sc_downloader.search(f"{track.primary_artist} {track.title}")
-                        if not sc_results:
-                            skipped += 1
-                            on_progress({"stage": "auto", "done": i, "total": total,
-                                         "track": label, "status": "skipped"})
-                            continue
-                        try:
-                            sc_downloader.download(
-                                sc_results[0]["url"],
-                                settings.slskd_downloads_dir,
-                                playlist_name=playlist_name,
-                                on_progress=on_progress,
-                            )
-                            sc_downloaded += 1
-                            on_progress({"stage": "auto", "done": i, "total": total,
-                                         "track": label, "status": "downloaded"})
-                        except Exception as exc:
-                            skipped += 1
-                            on_progress({"stage": "auto", "done": i, "total": total,
-                                         "track": label, "status": "error", "error": str(exc)})
-
+            counts = dl.acquire(
+                tracks,
+                soulseek=client and dl.SoulseekSource(
+                    client, fp, settings.download_min_bitrate, allowed),
+                soundcloud=dl.SoundCloudSource(
+                    settings, settings.slskd_downloads_dir, playlist_name)
+                if source in ("soundcloud", "both") else None,
+                on_progress=on_progress,
+            )
             # Start the file organizer for Soulseek downloads.
-            if settings.download_organize and source in ("soulseek", "both") and queued > 0:
+            if settings.download_organize and counts["queued"] > 0:
                 organizer.maybe_start(batch_id)
-
-            return {"queued": queued, "skipped": skipped, "sc_downloaded": sc_downloaded}
+            return counts
 
         return {"job_id": jobs.start(target).id}
 
@@ -583,13 +356,10 @@ def create_app(settings: Settings) -> FastAPI:
         url = (body.get("url") or "").strip()
         if not url:
             raise HTTPException(400, "url is required.")
-        raw_dest = (body.get("dest_dir") or "").strip()
-        dest_dir = Path(raw_dest).expanduser() if raw_dest else settings.slskd_downloads_dir
-        # Validate dest_dir is under a trusted root (prevent path traversal).
         try:
-            dest_dir.resolve().relative_to(Path.home())
-        except ValueError:
-            raise HTTPException(400, "dest_dir must be within your home directory.") from None
+            dest_dir = dl.resolve_dest((body.get("dest_dir") or "").strip(), settings)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
         playlist_name = body.get("playlist_name") or None
 
         def target(on_progress):
@@ -710,79 +480,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/settings")
     def get_settings():
-        return {
-            "client_id": settings.client_id,
-            "client_secret": settings.client_secret,
-            "library_dirs": ",".join(str(p) for p in settings.library_dirs),
-            "slsk_username": settings.slsk_username,
-            "slsk_password": settings.slsk_password,
-            "slskd_downloads_dir": str(settings.slskd_downloads_dir),
-            "slskd_managed": settings.slskd_managed,
-            "slskd_share_dirs": ",".join(str(p) for p in settings.slskd_share_dirs),
-            "slskd_url": settings.slskd_url,
-            "slskd_username": settings.slskd_username,
-            "slskd_password": settings.slskd_password,
-            "sc_oauth_token": settings.sc_oauth_token,
-            "sc_cookies_file": settings.sc_cookies_file,
-            "download_source": settings.download_source,
-            "download_format_pref": settings.download_format_pref,
-            "download_min_bitrate": settings.download_min_bitrate,
-            "download_organize": settings.download_organize,
-            "download_playlist_folder": settings.download_playlist_folder,
-        }
+        return prefs.view(settings)
 
     @app.post("/api/settings")
     def update_settings(body: dict):
-        env_updates: dict[str, str] = {}
-        # field_name -> (env_key, kind) where kind is "str" | "dirs" | "dir" | "bool"
-        mapping = {
-            "client_id": ("SPOTIPY_CLIENT_ID", "str"),
-            "client_secret": ("SPOTIPY_CLIENT_SECRET", "str"),
-            "slskd_url": ("SLSKD_URL", "str"),
-            "slskd_username": ("SLSKD_USERNAME", "str"),
-            "slskd_password": ("SLSKD_PASSWORD", "str"),
-            "library_dirs": ("LIBRARY_DIRS", "dirs"),
-            "slsk_username": ("SLSK_USERNAME", "str"),
-            "slsk_password": ("SLSK_PASSWORD", "str"),
-            "slskd_downloads_dir": ("SLSKD_DOWNLOADS_DIR", "dir"),
-            "slskd_share_dirs": ("SLSKD_SHARE_DIRS", "dirs"),
-            "slskd_managed": ("SLSKD_MANAGED", "bool"),
-            # SoundCloud auth.
-            "sc_oauth_token": ("SC_OAUTH_TOKEN", "str"),
-            "sc_cookies_file": ("SC_COOKIES_FILE", "str"),
-            # Download preferences.
-            "download_source": ("DOWNLOAD_SOURCE", "str"),
-            "download_format_pref": ("DOWNLOAD_FORMAT_PREF", "str"),
-            "download_min_bitrate": ("DOWNLOAD_MIN_BITRATE", "int"),
-            "download_organize": ("DOWNLOAD_ORGANIZE", "bool"),
-            "download_playlist_folder": ("DOWNLOAD_PLAYLIST_FOLDER", "bool"),
-        }
-        for field_name, (env_key, kind) in mapping.items():
-            if field_name not in body or body[field_name] is None:
-                continue
-            raw = body[field_name]
-            if kind == "bool":
-                value = bool(raw)
-                env_updates[env_key] = "true" if value else "false"
-                setattr(settings, field_name, value)
-            elif kind == "int":
-                value = int(raw)
-                env_updates[env_key] = str(value)
-                setattr(settings, field_name, value)
-            elif kind == "dirs":
-                value = str(raw)
-                env_updates[env_key] = value
-                setattr(settings, field_name, Settings._parse_dirs(value))
-            elif kind == "dir":
-                value = str(raw)
-                env_updates[env_key] = value
-                setattr(settings, field_name, Path(value).expanduser())
-            else:
-                value = str(raw)
-                env_updates[env_key] = value
-                setattr(settings, field_name, value)
-        if env_updates:
-            _write_env(env_updates)
+        prefs.update(settings, body, _env_path())
         state["slskd"] = None  # force slskd client rebuild with new creds
         return JSONResponse({"ok": True})
 

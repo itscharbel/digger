@@ -11,85 +11,16 @@ These functions never print. They take a ``Settings`` plus optional callbacks:
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
-from pathlib import Path
 
 from digger.config import Settings
 
 ProgressFn = Callable[[dict], None] | None
-ConfirmFn = Callable[[str, bool], bool] | None
-
-DEFAULT_MAX_AGE = 60  # minutes
 
 
 def _emit(on_progress: ProgressFn, **event) -> None:
     if on_progress:
         on_progress(event)
-
-
-def scan_library(
-    settings: Settings,
-    dirs: list[Path] | None = None,
-    *,
-    show_progress: bool = False,
-    on_progress: ProgressFn = None,
-) -> dict[str, int]:
-    """Scan directories and sync the index. Returns added/updated/removed counts."""
-    from digger.library.scanner import scan_dirs
-    from digger.storage.tracks import sync
-
-    targets = list(dirs) if dirs else settings.library_dirs
-    if not targets:
-        raise ValueError("No directories to scan. Pass dirs or set LIBRARY_DIRS.")
-
-    def _file_progress(done: int, total: int) -> None:
-        _emit(on_progress, stage="scan", done=done, total=total)
-
-    tracks = scan_dirs(targets, show_progress=show_progress, on_progress=_file_progress)
-    stats = sync(settings.db_path, tracks)
-    _emit(on_progress, stage="scan_done", **stats)
-    return stats
-
-
-def smart_scan(
-    settings: Settings,
-    *,
-    skip: bool = False,
-    force: bool = False,
-    max_age_minutes: int = DEFAULT_MAX_AGE,
-    confirm: ConfirmFn = None,
-    show_progress: bool = False,
-    on_progress: ProgressFn = None,
-) -> bool:
-    """Run an incremental scan with age-aware prompting. Returns True if it scanned."""
-    if skip and force:
-        raise ValueError("skip and force are mutually exclusive.")
-    if skip or not settings.library_dirs:
-        return False
-
-    from digger.storage.tracks import get_last_scanned
-
-    def _run() -> bool:
-        scan_library(settings, show_progress=show_progress, on_progress=on_progress)
-        return True
-
-    last = get_last_scanned(settings.db_path)
-    if last is None:
-        _emit(on_progress, stage="scan_initial")
-        return _run()
-    if force:
-        return _run()
-
-    age_minutes = (time.time() - last) / 60
-    age_str = f"{age_minutes:.0f} minute{'s' if age_minutes != 1 else ''}"
-    default = age_minutes >= max_age_minutes
-    prompt = f"Index last updated {age_str} ago. Rescan?"
-
-    decided = confirm(prompt, default) if confirm else default
-    if not decided:
-        return False
-    return _run()
 
 
 def collect_spotify_tracks(

@@ -261,7 +261,7 @@ def test_match_endpoint_accepts_soundcloud_without_spotify_creds(tmp_path, monke
 
     from fastapi.testclient import TestClient
 
-    import digger.core as core_mod
+    import digger.services.match as core_mod
     from digger.web.app import create_app
 
     s = Settings()

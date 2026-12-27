@@ -1,6 +1,7 @@
 from pathlib import Path
 
-import digger.core as core
+import digger.services.match as core
+import digger.services.scan as scan_service
 from digger.config import Settings
 from digger.domain.local import LocalTrack
 from digger.domain.track import Track
@@ -58,7 +59,7 @@ def test_collect_spotify_dedups(tmp_path, monkeypatch):
 
 def test_smart_scan_skip_returns_false(tmp_path):
     s = _settings(tmp_path)
-    assert core.smart_scan(s, skip=True) is False
+    assert scan_service.smart_scan(s, skip=True) is False
 
 
 def test_smart_scan_confirm_branches(tmp_path, monkeypatch):
@@ -69,17 +70,17 @@ def test_smart_scan_confirm_branches(tmp_path, monkeypatch):
         ran["count"] += 1
         return {"added": 0, "updated": 0, "removed": 0}
 
-    monkeypatch.setattr(core, "scan_library", fake_scan)
+    monkeypatch.setattr(scan_service, "scan_library", fake_scan)
     # Pretend the index was scanned 10 minutes ago.
-    import digger.storage.tracks as idx
+    import digger.services.scan as idx
     monkeypatch.setattr(idx, "get_last_scanned", lambda db: __import__("time").time() - 600)
 
     # confirm says no → no scan
-    assert core.smart_scan(s, confirm=lambda p, d: False) is False
+    assert scan_service.smart_scan(s, confirm=lambda p, d: False) is False
     assert ran["count"] == 0
     # confirm says yes → scans
-    assert core.smart_scan(s, confirm=lambda p, d: True) is True
+    assert scan_service.smart_scan(s, confirm=lambda p, d: True) is True
     assert ran["count"] == 1
     # force ignores confirm
-    assert core.smart_scan(s, force=True, confirm=lambda p, d: False) is True
+    assert scan_service.smart_scan(s, force=True, confirm=lambda p, d: False) is True
     assert ran["count"] == 2
