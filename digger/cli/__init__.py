@@ -91,7 +91,7 @@ def scan(dirs: tuple[str, ...], db: str | None) -> None:
 
     scan_dirs_list = [Path(d) for d in dirs] if dirs else settings.library_dirs
     if not scan_dirs_list:
-        raise click.UsageError("No directories to scan. Pass dirs or set LIBRARY_DIRS in .env.")
+        raise click.UsageError("No directories to scan. Pass dirs or set LIBRARY_DIRS in Settings or ~/.digger/config.toml.")
 
     console.print(f"Scanning {len(scan_dirs_list)} director(y/ies)…")
     stats = scan_library(settings, scan_dirs_list, on_progress=_cli_progress)

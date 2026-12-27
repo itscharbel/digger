@@ -4,26 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from digger.config import Settings
-
-
-def _write_env(path: Path, updates: dict[str, str]) -> None:
-    """Merge key=value pairs into the project .env file."""
-    lines = path.read_text().splitlines() if path.exists() else []
-    keys = set(updates)
-    out: list[str] = []
-    seen: set[str] = set()
-    for line in lines:
-        if "=" in line and not line.lstrip().startswith("#"):
-            key = line.split("=", 1)[0].strip()
-            if key in keys:
-                out.append(f"{key}={updates[key]}")
-                seen.add(key)
-                continue
-        out.append(line)
-    for key in keys - seen:
-        out.append(f"{key}={updates[key]}")
-    path.write_text("\n".join(out) + "\n")
+from digger.config import Settings, save_values
 
 
 def view(settings: Settings) -> dict:
@@ -49,7 +30,7 @@ def view(settings: Settings) -> dict:
     }
 
 
-def update(settings: Settings, body: dict, env_path: Path) -> None:
+def update(settings: Settings, body: dict) -> None:
     env_updates: dict[str, str] = {}
     # field_name -> (env_key, kind) where kind is "str" | "dirs" | "dir" | "bool"
     mapping = {
@@ -99,4 +80,4 @@ def update(settings: Settings, body: dict, env_path: Path) -> None:
             env_updates[env_key] = value
             setattr(settings, field_name, value)
     if env_updates:
-        _write_env(env_path, env_updates)
+        save_values(env_updates)

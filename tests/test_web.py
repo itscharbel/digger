@@ -112,15 +112,11 @@ def test_slskd_start_job(client, monkeypatch):
 
 def test_settings_write(client, tmp_path, monkeypatch):
     c, s = client
-    # Redirect .env writes into tmp so we don't clobber the real one.
-    import digger.web.routes.settings as web
-    monkeypatch.setattr(web, "_env_path", lambda: tmp_path / ".env")
-
     r = c.post("/api/settings", json={"slskd_url": "http://example:5030", "library_dirs": "/tmp/a,/tmp/b"})
     assert r.status_code == 200
     assert s.slskd_url == "http://example:5030"
     assert [str(p) for p in s.library_dirs] == ["/tmp/a", "/tmp/b"]
-    assert "SLSKD_URL=http://example:5030" in (tmp_path / ".env").read_text()
+    assert Settings().slskd_url == "http://example:5030"
 
 
 def test_serve_shares_one_slskd_manager(monkeypatch):

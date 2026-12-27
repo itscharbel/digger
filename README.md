@@ -87,12 +87,12 @@ pip install -e '.[web,dev]'      # …plus dev tooling (pytest, ruff, httpx)
 
 ## Configuration
 
-All configuration is read from environment variables loaded from a `.env` file in the
-working directory. Copy the example and fill it in:
+Settings are stored in `~/.digger/config.toml` (readable only by you). Change them in the
+web UI, or edit the file: one `KEY = "value"` line per setting, using the names below. A real
+environment variable with the same name overrides the file.
 
-```bash
-cp .env.example .env
-```
+Upgrading from a `.env` setup: run `digger` once from the folder holding your `.env`. It is
+imported into `config.toml` if that file doesn't exist yet, and left where it is.
 
 ### Key variables
 
@@ -129,7 +129,7 @@ Providing auth enables full metadata resolution for all accessible tracks. Use *
 
 - **OAuth token** (Option A): open SoundCloud in your browser → DevTools →
   Application → Local Storage → `soundcloud.com` → copy the value of `oauth_token`.
-  Set `SC_OAUTH_TOKEN=oauth-…` in `.env` or paste into Settings.
+  Set `SC_OAUTH_TOKEN=oauth-…` in `config.toml` or paste into Settings.
 
 - **Cookie file** (Option B): export your SoundCloud session cookies as a
   Netscape-format `.txt` file (e.g. using the "Get cookies.txt LOCALLY" browser
@@ -171,7 +171,7 @@ digger serve --port 9000 --no-open
   real filesystem, create new folders inline
 - **File browser** next to the SoundCloud cookie file field — navigate to and click any file
 - Spotify OAuth, Soulseek account, SoundCloud auth, download preferences all in one place
-- Changes written to `.env` automatically
+- Changes written to `~/.digger/config.toml` automatically
 
 **Download engine**
 - Start / stop managed slskd from the UI
@@ -238,7 +238,7 @@ digger run ~/Music -p <url> --liked-songs
 digger/
 ├── cli.py              # Click command group
 ├── core.py             # UI-agnostic orchestration (shared by CLI and web)
-├── config.py           # Settings loaded from .env / environment
+├── config.py           # Settings from config.toml / environment
 ├── spotify/            # Spotify Web API client + track model
 ├── soundcloud/         # SoundCloud playlist fetcher + yt-dlp downloader
 ├── library/            # Filesystem scanner, SQLite index, dedup, LocalTrack model
