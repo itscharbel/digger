@@ -333,7 +333,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/status")
     def status():
-        from digger.spotify.client import is_authenticated
+        from digger.sources.spotify import is_authenticated
         from digger.storage.tracks import all_tracks, get_last_scanned
 
         try:
@@ -394,7 +394,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/match")
     def match(body: dict):
         from digger.core import collect_spotify_tracks, run_match
-        from digger.soundcloud.downloader import is_soundcloud_url
+        from digger.sources.soundcloud import is_soundcloud_url
 
         playlists = tuple(body.get("playlists") or [])
         liked = bool(body.get("liked_songs"))
@@ -659,7 +659,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/spotify/login")
     def spotify_login(request: Request):
-        from digger.spotify.client import build_oauth
+        from digger.sources.spotify import build_oauth
 
         if not (settings.client_id and settings.client_secret):
             raise HTTPException(400, "Set your Spotify client ID and secret in Settings first.")
@@ -669,7 +669,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/spotify/callback")
     def spotify_callback(request: Request, code: str | None = None, error: str | None = None):
-        from digger.spotify.client import build_oauth
+        from digger.sources.spotify import build_oauth
 
         if error or not code:
             return RedirectResponse("/?spotify=error")
@@ -693,21 +693,12 @@ def create_app(settings: Settings) -> FastAPI:
     def library_export():
         from fastapi.responses import Response
 
+        from digger.export.library import to_text
         from digger.storage.tracks import all_tracks
         tracks = all_tracks(settings.db_path, primary_only=False)
         tracks.sort(key=lambda t: (t.artist.lower(), t.title.lower()))
-        lines = [f"# digger library — {len(tracks)} tracks", ""]
-        for t in tracks:
-            label = f"{t.artist} — {t.title}" if t.artist else t.title
-            if t.album:
-                label += f" [{t.album}]"
-            if t.duplicate:
-                label += " (duplicate)"
-            lines.append(label)
-            lines.append(f"  {t.path}")
-            lines.append("")
         return Response(
-            content="\n".join(lines),
+            content=to_text(tracks),
             media_type="text/plain; charset=utf-8",
             headers={"Content-Disposition": 'attachment; filename="library.txt"'},
         )

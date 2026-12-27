@@ -183,9 +183,9 @@ def test_soundcloud_search_requires_query(tmp_path):
 # ---- fetch_playlist -----------------------------------------------------------
 
 def test_fetch_playlist_returns_spotify_tracks(monkeypatch):
-    import digger.soundcloud.downloader as mod
+    import digger.sources.soundcloud as mod
     from digger.domain.track import Track
-    from digger.soundcloud.downloader import fetch_playlist
+    from digger.sources.soundcloud import fetch_playlist
 
     entries = [
         {"title": "Track 1", "uploader": "DJ X", "url": "https://sc.com/1", "duration": 240, "_type": "url"},
@@ -211,8 +211,8 @@ def test_fetch_playlist_returns_spotify_tracks(monkeypatch):
 
 
 def test_fetch_playlist_single_track(monkeypatch):
-    import digger.soundcloud.downloader as mod
-    from digger.soundcloud.downloader import fetch_playlist
+    import digger.sources.soundcloud as mod
+    from digger.sources.soundcloud import fetch_playlist
 
     class FakeYDL:
         def __init__(self, opts): pass
@@ -229,8 +229,8 @@ def test_fetch_playlist_single_track(monkeypatch):
 
 
 def test_fetch_playlist_emits_progress(monkeypatch):
-    import digger.soundcloud.downloader as mod
-    from digger.soundcloud.downloader import fetch_playlist
+    import digger.sources.soundcloud as mod
+    from digger.sources.soundcloud import fetch_playlist
 
     entries = [{"title": f"T{i}", "uploader": "A", "url": f"u{i}", "duration": 120} for i in range(3)]
 
@@ -250,7 +250,7 @@ def test_fetch_playlist_emits_progress(monkeypatch):
 
 
 def test_is_soundcloud_url():
-    from digger.soundcloud.downloader import is_soundcloud_url
+    from digger.sources.soundcloud import is_soundcloud_url
     assert is_soundcloud_url("https://soundcloud.com/artist/sets/playlist")
     assert not is_soundcloud_url("https://open.spotify.com/playlist/xyz")
 

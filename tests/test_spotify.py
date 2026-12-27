@@ -1,7 +1,7 @@
 import pytest
 
 from digger.config import Settings
-from digger.spotify import client as spc
+from digger.sources import spotify as spc
 
 
 def _track(**over):

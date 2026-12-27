@@ -236,9 +236,7 @@ def download(
 @click.option("--all", "include_duplicates", is_flag=True, default=False, help="Include duplicate files")
 def export(fmt: str, db: str | None, include_duplicates: bool) -> None:
     """Export the local index to digger-library.csv or digger-library.json."""
-    import csv
-    import json
-
+    from digger.export.library import write_file
     from digger.storage.tracks import all_tracks
 
     settings = Settings()
@@ -249,29 +247,10 @@ def export(fmt: str, db: str | None, include_duplicates: bool) -> None:
     if not tracks:
         raise click.ClickException("Index is empty. Run `digger scan` first.")
 
-    rows = [
-        {
-            "title": t.title,
-            "artist": t.artist,
-            "album": t.album,
-            "format": t.path.suffix.lstrip(".").lower(),
-            "path": str(t.path),
-        }
-        for t in tracks
-    ]
-
     out = Path(f"digger-library.{fmt}")
+    write_file(tracks, out, fmt)
 
-    if fmt == "csv":
-        with out.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=["title", "artist", "album", "format", "path"])
-            writer.writeheader()
-            writer.writerows(rows)
-    else:
-        with out.open("w", encoding="utf-8") as f:
-            json.dump(rows, f, indent=2, ensure_ascii=False)
-
-    console.print(f"[green]Exported {len(rows)} tracks →[/green] {out}")
+    console.print(f"[green]Exported {len(tracks)} tracks →[/green] {out}")
 
 
 @main.command()

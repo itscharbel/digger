@@ -44,7 +44,7 @@ def test_collect_spotify_dedups(tmp_path, monkeypatch):
     s = _settings(tmp_path)
     track = Track("A", ("B",), "", 0, "uri:dup")
 
-    import digger.spotify.client as spc
+    import digger.sources.spotify as spc
     monkeypatch.setattr(spc, "fetch_playlist", lambda url, settings: iter([track, track]))
     monkeypatch.setattr(spc, "fetch_liked_songs", lambda settings: iter([track]))
 

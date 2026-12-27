@@ -100,9 +100,9 @@ def collect_spotify_tracks(
     on_progress: ProgressFn = None,
 ) -> list:
     """Fetch and de-duplicate tracks from Spotify and/or SoundCloud playlists."""
-    from digger.soundcloud.downloader import fetch_playlist as sc_fetch
-    from digger.soundcloud.downloader import is_soundcloud_url
-    from digger.spotify.client import fetch_liked_songs, fetch_playlist
+    from digger.sources.soundcloud import fetch_playlist as sc_fetch
+    from digger.sources.soundcloud import is_soundcloud_url
+    from digger.sources.spotify import fetch_liked_songs, fetch_playlist
 
     tracks: list = []
     seen_uris: set[str] = set()
