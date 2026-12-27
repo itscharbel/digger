@@ -19,7 +19,7 @@ from digger.domain.track import Track
 __all__ = [
     "SlskdClient", "SlskdError", "SlskdManager", "SoulseekSource", "SoundCloudSource",
     "acquire", "connect", "flatten_transfers", "format_choice", "resolve_dest",
-    "search_soulseek",
+    "search_soulseek", "search_soundcloud", "download_soundcloud",
 ]
 
 logger = logging.getLogger(__name__)
@@ -141,6 +141,19 @@ def search_soulseek(client: SlskdClient, query: str) -> list[dict]:
     for f in files:
         f["display"] = f["filename"].split("\\")[-1].split("/")[-1]
     return files
+
+
+def search_soundcloud(settings: Settings, query: str) -> list[dict]:
+    return SoundCloudDownloader(settings).search(query)
+
+
+def download_soundcloud(
+    settings: Settings, url: str, dest_dir: Path, playlist_name: str | None = None,
+    on_progress: ProgressFn = None,
+) -> Path:
+    return SoundCloudDownloader(settings).download(
+        url, dest_dir, playlist_name=playlist_name, on_progress=on_progress
+    )
 
 
 def resolve_dest(raw: str, settings: Settings) -> Path:

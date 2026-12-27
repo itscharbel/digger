@@ -62,6 +62,13 @@ def collect_spotify_tracks(
     return tracks
 
 
+def needs_spotify(playlists: tuple[str, ...] | list[str], liked_songs: bool) -> bool:
+    """SoundCloud playlists work without Spotify credentials; everything else needs them."""
+    from digger.sources.soundcloud import is_soundcloud_url
+
+    return liked_songs or any(not is_soundcloud_url(u) for u in playlists)
+
+
 def run_match(
     settings: Settings,
     spotify_tracks: list,

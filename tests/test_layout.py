@@ -41,7 +41,7 @@ def test_nothing_below_services_looks_up():
 
 
 def test_cli_and_web_go_through_services():
-    for package in ("cli",):
+    for package in ("cli", "web"):
         for path, name in _imports(package):
             if name.startswith("digger."):
                 allowed = {"services", "domain", "config", "jobs", "cli", "web"}
@@ -57,3 +57,8 @@ def test_sql_lives_in_storage():
 def test_services_never_print():
     for path, name in _imports("services"):
         assert name.split(".")[0] not in {"rich", "click", "tqdm"}, f"{path} imports {name}"
+
+
+def test_web_files_stay_small():
+    for path in (ROOT / "web").rglob("*.py"):
+        assert len(path.read_text().splitlines()) <= 200, path
