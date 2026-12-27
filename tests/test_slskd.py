@@ -172,7 +172,7 @@ def test_download_auto_falls_back_to_soundcloud(tmp_path, monkeypatch):
     from digger.web.app import create_app
 
     # Soulseek search always returns no result.
-    monkeypatch.setattr(dl_mod, "_safe_best_match", lambda t, c, fp="any", mb=0: (None, None))
+    monkeypatch.setattr(dl_mod, "_safe_best_match", lambda t, c, fp="any", mb=0, allowed=None: (None, None))
 
     sc_downloaded = {"count": 0}
 

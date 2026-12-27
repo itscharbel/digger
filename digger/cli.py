@@ -298,11 +298,11 @@ def serve(host: str, port: int, no_open: bool, no_slskd: bool) -> None:
 
     # Auto-start the download engine if configured, so it's ready when the page loads.
     if not no_slskd and settings.slskd_managed and settings.slsk_username and settings.slsk_password:
-        from digger.slskd.manager import SlskdError, SlskdManager
+        from digger.slskd.manager import SlskdError
 
         def _boot_engine() -> None:
             try:
-                SlskdManager(settings).start()
+                app.state.slskd_manager.start()
                 console.print("[dim]Download engine (slskd) started.[/dim]")
             except SlskdError as exc:
                 console.print(f"[yellow]Could not start slskd engine:[/yellow] {exc}")

@@ -121,3 +121,38 @@ def test_settings_write(client, tmp_path, monkeypatch):
     assert s.slskd_url == "http://example:5030"
     assert [str(p) for p in s.library_dirs] == ["/tmp/a", "/tmp/b"]
     assert "SLSKD_URL=http://example:5030" in (tmp_path / ".env").read_text()
+
+
+def test_serve_shares_one_slskd_manager(monkeypatch):
+    """The auto-started engine and the web UI must use the same manager."""
+    import threading
+
+    import uvicorn
+    from click.testing import CliRunner
+
+    import digger.cli as cli
+    import digger.slskd.manager as mgr_mod
+
+    s = Settings()
+    s.slskd_managed, s.slsk_username, s.slsk_password = True, "u", "p"
+    monkeypatch.setattr(cli, "Settings", lambda: s)
+
+    created, started = [], []
+    booted = threading.Event()
+
+    def fake_init(self, settings):
+        created.append(self)
+
+    def fake_start(self, on_progress=None):
+        started.append(self)
+        booted.set()
+
+    monkeypatch.setattr(mgr_mod.SlskdManager, "__init__", fake_init)
+    monkeypatch.setattr(mgr_mod.SlskdManager, "start", fake_start)
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: booted.wait(2))
+
+    result = CliRunner().invoke(cli.main, ["serve", "--no-open"])
+
+    assert result.exit_code == 0, result.output
+    assert started == created
+    assert len(created) == 1

@@ -1,4 +1,4 @@
-spotipy>=2.24
+spotipy>=2.26
 mutagen>=1.47
 rapidfuzz>=3.9
 rich>=13.7

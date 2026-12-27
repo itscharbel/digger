@@ -50,9 +50,12 @@ def _build_sp(settings: Settings) -> spotipy.Spotify:
     return spotipy.Spotify(auth_manager=auth, requests_timeout=15, retries=3)
 
 
-def _track_from_item(item: dict) -> SpotifyTrack | None:
-    track = item.get("track") or item
-    if not track or track.get("is_local"):
+def _track_from_item(item: dict | None) -> SpotifyTrack | None:
+    """Parse a playlist/saved entry; the track is under ``item`` (new) or ``track`` (old)."""
+    if not item or item.get("is_local"):
+        return None
+    track = item.get("item") or item.get("track")
+    if not track or track.get("is_local") or track.get("type") == "episode":
         return None
     return SpotifyTrack(
         title=track["name"],
@@ -65,7 +68,7 @@ def _track_from_item(item: dict) -> SpotifyTrack | None:
 
 def fetch_playlist(url: str, settings: Settings) -> Iterator[SpotifyTrack]:
     sp = _build_sp(settings)
-    results = sp.playlist_tracks(url)
+    results = sp.playlist_items(url)
     while results:
         for item in results["items"]:
             track = _track_from_item(item)

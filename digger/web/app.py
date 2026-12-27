@@ -289,6 +289,7 @@ def create_app(settings: Settings) -> FastAPI:
         manager.stop()  # stop a managed engine when the UI exits
 
     app = FastAPI(title="digger", lifespan=lifespan)
+    app.state.slskd_manager = manager  # shared with `digger serve`
     jobs = JobRegistry()
     state: dict[str, Any] = {"slskd": None}
 
@@ -690,8 +691,9 @@ def create_app(settings: Settings) -> FastAPI:
     # doesn't swallow the longer path as a query-param variant of the shorter one.
     @app.get("/api/library/export")
     def library_export():
-        from digger.library.index import all_tracks
         from fastapi.responses import Response
+
+        from digger.library.index import all_tracks
         tracks = all_tracks(settings.db_path, primary_only=False)
         tracks.sort(key=lambda t: (t.artist.lower(), t.title.lower()))
         lines = [f"# digger library — {len(tracks)} tracks", ""]
