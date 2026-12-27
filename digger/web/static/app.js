@@ -494,6 +494,14 @@ $("downloads-toggle").onclick = () => {
 
 // ---- settings -------------------------------------------------------------
 
+// Stored secrets never come back from the server; blank means "keep what is saved".
+function showSecret(id, saved) {
+  const field = $(id);
+  field.value = "";
+  field.dataset.hint ??= field.placeholder;
+  field.placeholder = saved ? "saved (leave blank to keep)" : field.dataset.hint;
+}
+
 async function openSettings() {
   try {
     const [{ redirect_uri }, s] = await Promise.all([
@@ -502,17 +510,17 @@ async function openSettings() {
     ]);
     $("redirect-uri").textContent = redirect_uri;
     $("s-client-id").value        = s.client_id || "";
-    $("s-client-secret").value    = s.client_secret || "";
+    showSecret("s-client-secret", s.client_secret_set);
     $("s-library-dirs").value     = s.library_dirs || "";
     $("s-slsk-user").value        = s.slsk_username || "";
-    $("s-slsk-pass").value        = s.slsk_password || "";
+    showSecret("s-slsk-pass", s.slsk_password_set);
     $("s-downloads").value        = s.slskd_downloads_dir || "";
     $("s-managed").checked        = !!s.slskd_managed;
     $("s-share-dirs").value       = s.slskd_share_dirs || "";
     $("s-slskd-url").value        = s.slskd_url || "";
     $("s-slskd-user").value       = s.slskd_username || "";
-    $("s-slskd-pass").value       = s.slskd_password || "";
-    $("s-sc-token").value         = s.sc_oauth_token || "";
+    showSecret("s-slskd-pass", s.slskd_password_set);
+    showSecret("s-sc-token", s.sc_oauth_token_set);
     $("s-sc-cookies").value       = s.sc_cookies_file || "";
     $("s-download-source").value  = s.download_source || "both";
     $("s-format-pref").value      = s.download_format_pref || "any";

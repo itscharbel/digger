@@ -171,7 +171,7 @@ def test_transfers_endpoint_graceful_on_unreachable(tmp_path):
     s.library_dirs = [tmp_path]
     s.slskd_username = ""  # no creds → slskd client will fail to auth
     s.slskd_password = ""
-    c = TestClient(create_app(s))
+    c = TestClient(create_app(s), base_url="http://127.0.0.1")
     r = c.get("/api/download/transfers")
     assert r.status_code == 200
     assert r.json() == {"transfers": []}
@@ -203,7 +203,7 @@ def test_transfers_endpoint_normalizes_response(tmp_path, monkeypatch):
     s = Settings()
     s.db_path = tmp_path / "index.db"
     s.library_dirs = [tmp_path]
-    c = TestClient(create_app(s))
+    c = TestClient(create_app(s), base_url="http://127.0.0.1")
     r = c.get("/api/download/transfers")
     assert r.status_code == 200
     transfers = r.json()["transfers"]

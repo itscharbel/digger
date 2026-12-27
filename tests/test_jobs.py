@@ -72,7 +72,7 @@ def test_web_scan_of_real_files_stores_progress(tmp_path):
     s.db_path = tmp_path / "index.db"
     s.library_dirs = [music]
 
-    with TestClient(create_app(s)) as client:
+    with TestClient(create_app(s), base_url="http://127.0.0.1") as client:
         job_id = client.post("/api/scan").json()["job_id"]
         with client.stream("GET", f"/api/events/{job_id}") as r:
             events = [json.loads(x[6:]) for x in r.iter_lines() if x.startswith("data: ")]

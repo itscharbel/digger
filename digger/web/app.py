@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from digger.config import Settings
 from digger.web.context import Context
+from digger.web.guard import guard
 from digger.web.routes import download, jobs, library, pages, settings, slskd, spotify
 
 
@@ -25,6 +26,7 @@ def create_app(config: Settings) -> FastAPI:
 
     app = FastAPI(title="digger", lifespan=lifespan)
     app.state.slskd_manager = ctx.manager  # shared with `digger serve`
+    app.middleware("http")(guard)
 
     @app.exception_handler(RequestValidationError)
     def invalid_body(_request, exc: RequestValidationError) -> JSONResponse:

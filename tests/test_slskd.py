@@ -201,7 +201,7 @@ def test_download_auto_falls_back_to_soundcloud(tmp_path, monkeypatch):
     s.slskd_downloads_dir = tmp_path / "downloads"
     s.slskd_downloads_dir.mkdir(parents=True, exist_ok=True)
 
-    c = TestClient(create_app(s))
+    c = TestClient(create_app(s), base_url="http://127.0.0.1")
     job_r = c.post("/api/download/auto", json={"tracks": [{"title": "T", "artist": "A", "uri": "x"}]})
     assert job_r.status_code == 200
     job_id = job_r.json()["job_id"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,11 @@ def _artist_from_url(url: str) -> str:
         return ""
 
 
+def public_url(url: str) -> str:
+    """A private share link carries its secret in the path or query: keep it out of logs."""
+    return re.sub(r"/s-[^/?#]+", "/s-…", url.split("?")[0])
+
+
 def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
     """Fetch all tracks from a SoundCloud playlist/user URL and return them as Track objects.
 
@@ -50,7 +56,7 @@ def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
     sc_cookies = (getattr(settings, "sc_cookies_file", None) or "").strip()
     has_auth = bool(sc_token or sc_cookies)
 
-    logger.info("Fetching SoundCloud playlist: %s (authenticated=%s)", url, has_auth)
+    logger.info("Fetching SoundCloud playlist: %s (authenticated=%s)", public_url(url), has_auth)
 
     def _entry_to_track(entry: dict) -> Track:
         track_url = entry.get("webpage_url") or entry.get("url") or ""
@@ -170,7 +176,7 @@ def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
 
     if on_progress:
         on_progress({"stage": "soundcloud", "event": "loaded", "count": len(tracks)})
-    logger.info("SoundCloud playlist loaded: %d tracks from %s", len(tracks), url)
+    logger.info("SoundCloud playlist loaded: %d tracks from %s", len(tracks), public_url(url))
     return tracks
 
 

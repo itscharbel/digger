@@ -4,6 +4,8 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
+from digger.sources.soundcloud import public_url
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -140,7 +142,7 @@ class SoundCloudDownloader:
             "postprocessors": postprocessors,
         }
 
-        logger.info("SoundCloud download start: %s", url)
+        logger.info("SoundCloud download start: %s", public_url(url))
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=True)
@@ -152,7 +154,7 @@ class SoundCloudDownloader:
                     f"FFmpeg is required for {fmt_pref.upper()} conversion but was not found. "
                     "Install FFmpeg or choose 'any' format in Settings."
                 )
-            logger.error("SoundCloud download failed: %s", url)
+            logger.error("SoundCloud download failed: %s", public_url(url))
             _emit(on_progress, status="error", message=msg)
             raise RuntimeError(msg) from exc
 

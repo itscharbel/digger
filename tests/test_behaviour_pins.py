@@ -30,7 +30,7 @@ def app(tmp_path):
     s.db_path = tmp_path / "index.db"
     s.library_dirs = [tmp_path]
     s.slskd_downloads_dir = tmp_path / "downloads"
-    return TestClient(create_app(s)), s
+    return TestClient(create_app(s), base_url="http://127.0.0.1"), s
 
 
 def _run(client, job_id):

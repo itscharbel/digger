@@ -163,7 +163,7 @@ def test_soundcloud_search_endpoint(tmp_path, monkeypatch):
 
     monkeypatch.setattr(sc_mod.SoundCloudDownloader, "search", fake_search)
 
-    c = TestClient(create_app(s))
+    c = TestClient(create_app(s), base_url="http://127.0.0.1")
     r = c.get("/api/soundcloud/search?query=test")
     assert r.status_code == 200
     assert r.json()["results"][0]["title"] == "T"
@@ -176,7 +176,7 @@ def test_soundcloud_search_requires_query(tmp_path):
     s = Settings()
     s.db_path = tmp_path / "index.db"
     s.library_dirs = [tmp_path]
-    c = TestClient(create_app(s))
+    c = TestClient(create_app(s), base_url="http://127.0.0.1")
     assert c.get("/api/soundcloud/search?query=").status_code == 400
 
 
@@ -283,7 +283,7 @@ def test_match_endpoint_accepts_soundcloud_without_spotify_creds(tmp_path, monke
 
     monkeypatch.setattr(core_mod, "run_match", fake_match)
 
-    c = TestClient(create_app(s))
+    c = TestClient(create_app(s), base_url="http://127.0.0.1")
     job_r = c.post("/api/match", json={"playlists": ["https://soundcloud.com/a/sets/b"]})
     assert job_r.status_code == 200
     job_id = job_r.json()["job_id"]

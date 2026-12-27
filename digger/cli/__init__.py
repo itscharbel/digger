@@ -296,11 +296,10 @@ def export(fmt: str, db: str | None, include_duplicates: bool) -> None:
 
 
 @main.command()
-@click.option("--host", default="127.0.0.1", show_default=True, help="Host to bind the web server.")
 @click.option("--port", default=8765, show_default=True, type=int, help="Port to bind the web server.")
 @click.option("--no-open", is_flag=True, default=False, help="Do not open a browser automatically.")
 @click.option("--no-slskd", is_flag=True, default=False, help="Do not auto-start the managed slskd engine.")
-def serve(host: str, port: int, no_open: bool, no_slskd: bool) -> None:
+def serve(port: int, no_open: bool, no_slskd: bool) -> None:
     """Launch the local web UI in your browser."""
     try:
         import uvicorn  # noqa: F401
@@ -315,6 +314,7 @@ def serve(host: str, port: int, no_open: bool, no_slskd: bool) -> None:
     from digger.web.app import create_app
 
     settings = Settings()
+    host = "127.0.0.1"  # never reachable from other machines
     app = create_app(settings)
 
     # Auto-start the download engine if configured, so it's ready when the page loads.

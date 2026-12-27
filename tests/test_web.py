@@ -15,7 +15,7 @@ def client(tmp_path):
     s.library_dirs = [tmp_path]
     s.client_id = ""
     s.client_secret = ""
-    return TestClient(create_app(s)), s
+    return TestClient(create_app(s), base_url="http://127.0.0.1"), s
 
 
 def test_status_ok(client):
