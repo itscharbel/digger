@@ -8,7 +8,7 @@ from pathlib import Path
 from mutagen import File as MutagenFile
 from tqdm import tqdm
 
-from digger.library.models import LocalTrack
+from digger.domain.local import LocalTrack
 
 log = logging.getLogger(__name__)
 

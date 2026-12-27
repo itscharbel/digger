@@ -55,7 +55,7 @@ def test_untagged_aiff_falls_back_to_the_file_name(tmp_path):
 def test_aiff_is_kept_over_mp3():
     from pathlib import Path
 
-    from digger.library.models import LocalTrack
+    from digger.domain.local import LocalTrack
 
     aiff, mp3 = (LocalTrack(Path(n), "", "", "", 1.0) for n in ("a.aiff", "a.mp3"))
     assert aiff.format_rank > mp3.format_rank

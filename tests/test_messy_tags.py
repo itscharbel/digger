@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from digger.domain.local import LocalTrack
 from digger.domain.track import Track
-from digger.library.models import LocalTrack
 from digger.matcher.engine import match_tracks
 
 FILES = {

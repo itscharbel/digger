@@ -4,8 +4,8 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 
-from digger.library.models import LocalTrack
-from digger.matcher.engine import MatchResult
+from digger.domain.local import LocalTrack
+from digger.domain.match import MatchResult
 
 console = Console()
 

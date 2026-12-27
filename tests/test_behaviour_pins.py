@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 import digger.slskd.downloader as dl
 import digger.soundcloud.downloader as sc
 from digger.config import Settings
+from digger.domain.local import LocalTrack
 from digger.library.index import sync
-from digger.library.models import LocalTrack
 from digger.web.app import create_app
 
 

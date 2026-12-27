@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from typing import Literal
 
 from rapidfuzz import fuzz, process
 
+from digger.domain.local import DURATION_TOLERANCE_S, LocalTrack
+from digger.domain.match import Candidate, MatchResult, Status
 from digger.domain.track import Track
-from digger.library.models import DURATION_TOLERANCE_S, LocalTrack
 from digger.matcher.normalizer import artist_names, script, skeleton, track_key
 
-Status = Literal["matched", "uncertain", "unmatched"]
 _STATUS_ORDER = {"matched": 0, "uncertain": 1, "unmatched": 2}
 
 # How far below the threshold we still call it "uncertain" rather than flat unmatched
@@ -28,24 +26,6 @@ _MAX_CANDIDATES = 3
 _VERSION_WORDS = {
     "remix", "rmx", "bootleg", "edit", "dub", "extended", "instrumental", "vip", "live",
 }
-
-
-@dataclass
-class Candidate:
-    local_track: LocalTrack
-    score: float
-    status: Status
-    reason: str
-
-
-@dataclass
-class MatchResult:
-    spotify_track: Track
-    local_track: LocalTrack | None
-    score: float
-    status: Status
-    # Best first. Filled for unmatched tracks too, e.g. when only another remix is owned.
-    candidates: list[Candidate] = field(default_factory=list)
 
 
 class _Text:

@@ -3,8 +3,8 @@ from pathlib import Path
 from rich.console import Console
 
 import digger.report.renderer as renderer
+from digger.domain.local import LocalTrack
 from digger.domain.track import Track
-from digger.library.models import LocalTrack
 from digger.matcher.engine import match_tracks
 
 

@@ -2,8 +2,8 @@ from pathlib import Path
 
 import digger.core as core
 from digger.config import Settings
+from digger.domain.local import LocalTrack
 from digger.domain.track import Track
-from digger.library.models import LocalTrack
 
 
 def _settings(tmp_path):

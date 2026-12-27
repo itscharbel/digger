@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from digger.domain.local import LocalTrack
 from digger.library.index import (
     _connect,
     all_tracks,
@@ -12,7 +13,6 @@ from digger.library.index import (
     save_decision,
     sync,
 )
-from digger.library.models import LocalTrack
 
 
 def _track(path, title, artist, mtime=1.0, duration=0.0, album="A"):

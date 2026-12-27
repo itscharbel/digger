@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from digger.domain.local import LocalTrack
 from digger.domain.track import Track
 from digger.library.index import all_tracks, duplicate_tracks, sync
-from digger.library.models import LocalTrack
 from digger.matcher.engine import match_tracks
 
 

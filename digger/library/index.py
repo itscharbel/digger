@@ -5,7 +5,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from digger.library.models import DURATION_TOLERANCE_S, FORMAT_RANK, LocalTrack
+from digger.domain.local import DURATION_TOLERANCE_S, FORMAT_RANK, LocalTrack
 from digger.matcher.normalizer import track_key
 
 
