@@ -52,7 +52,7 @@ def _artist_from_url(url: str) -> str:
 
 
 def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
-    """Fetch all tracks from a SoundCloud playlist/user URL and return them as SpotifyTrack objects.
+    """Fetch all tracks from a SoundCloud playlist/user URL and return them as Track objects.
 
     If settings.sc_username / sc_password are configured, uses authenticated mode which calls
     extract_flat=False for complete metadata on every track (mirrors how Spotify works).
@@ -60,7 +60,8 @@ def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
     Without credentials, falls back to a two-pass approach: fast flat extraction first, then
     individual resolution attempts for any entries that only resolved to a numeric track ID.
     """
-    from digger.spotify.models import SpotifyTrack
+    from digger.domain.track import Track
+    from digger.matcher.normalizer import parse_title
 
     if yt_dlp is None:
         raise RuntimeError(
@@ -73,7 +74,7 @@ def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
 
     logger.info("Fetching SoundCloud playlist: %s (authenticated=%s)", url, has_auth)
 
-    def _entry_to_track(entry: dict) -> SpotifyTrack:
+    def _entry_to_track(entry: dict) -> Track:
         track_url = entry.get("webpage_url") or entry.get("url") or ""
         title = (
             entry.get("title")
@@ -87,12 +88,14 @@ def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
             or _artist_from_url(track_url)
         )
         duration_ms = int((entry.get("duration") or 0) * 1000)
-        return SpotifyTrack(
+        return Track(
             title=title,
             artists=(artist,) if artist else ("",),
             album="",
             duration_ms=duration_ms,
             uri=track_url or url,
+            source="soundcloud",
+            version=parse_title(title).version,
         )
 
     # Always use flat extraction for the initial playlist pass — using extract_flat=False
@@ -107,7 +110,7 @@ def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
         "playlistend": 500,
     }
 
-    tracks: list[SpotifyTrack] = []
+    tracks: list[Track] = []
     try:
         with yt_dlp.YoutubeDL(flat_opts) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -170,12 +173,13 @@ def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
                         # Keep the entry with a human-readable placeholder so it surfaces
                         # in the results instead of vanishing silently.
                         track_id = (entry.get("id") or entry.get("url", "").rsplit("/", 1)[-1] or "?")
-                        tracks.append(SpotifyTrack(
+                        tracks.append(Track(
                             title=f"Unknown track ({track_id})",
                             artists=("SoundCloud",),
                             album="",
                             duration_ms=int((entry.get("duration") or 0) * 1000),
                             uri=track_url or url,
+                            source="soundcloud",
                         ))
                     loaded += 1
                     if on_progress:

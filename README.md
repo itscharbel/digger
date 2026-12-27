@@ -36,7 +36,7 @@ Local audio files (SQLite index) ─┘                            │
    and store everything in a local SQLite index (`~/.digger/index.db`). Scanning is
    *incremental*: only changed files (by modification time) are re-read. Duplicate
    tracks are detected and the lower-quality copies are flagged
-   (`flac > wav > m4a > mp3 > ogg`).
+   (`flac > wav = aiff > m4a > mp3 > ogg`).
 2. **Fetch** — Pull tracks from Spotify playlists / Liked Songs via the Spotify Web API,
    or from any public SoundCloud set/user URL via yt-dlp.
 3. **Match** — Normalize both sides (strip `(feat. …)`, `(Remastered)`, punctuation,

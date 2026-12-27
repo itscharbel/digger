@@ -5,38 +5,61 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from digger.library.models import FORMAT_RANK, LocalTrack
-from digger.matcher.normalizer import normalize
-
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS tracks (
-    path      TEXT PRIMARY KEY,
-    title     TEXT NOT NULL,
-    artist    TEXT NOT NULL,
-    album     TEXT NOT NULL,
-    mtime     REAL NOT NULL,
-    duration  REAL NOT NULL DEFAULT 0,
-    duplicate INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS metadata (
-    key   TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-);
-"""
+from digger.library.models import DURATION_TOLERANCE_S, FORMAT_RANK, LocalTrack
+from digger.matcher.normalizer import track_key
 
 
-def _migrate(conn: sqlite3.Connection) -> None:
-    """Add columns introduced after the original schema to pre-existing DBs."""
+def _v1_base_schema(conn: sqlite3.Connection) -> None:
+    """The original schema. Idempotent: databases older than migrations start here too."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS tracks ("
+        "path TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL, "
+        "album TEXT NOT NULL, mtime REAL NOT NULL, duration REAL NOT NULL DEFAULT 0, "
+        "duplicate INTEGER NOT NULL DEFAULT 0)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+    )
     cols = {row["name"] for row in conn.execute("PRAGMA table_info(tracks)")}
     if "duration" not in cols:
         conn.execute("ALTER TABLE tracks ADD COLUMN duration REAL NOT NULL DEFAULT 0")
+
+
+def _v2_isrc_and_decisions(conn: sqlite3.Connection) -> None:
+    conn.execute("ALTER TABLE tracks ADD COLUMN isrc TEXT NOT NULL DEFAULT ''")
+    # Unchanged files are skipped by mtime; reset it so the next scan stores their ISRC.
+    conn.execute("UPDATE tracks SET mtime = -1")
+    conn.execute(
+        "CREATE TABLE decisions ("
+        "track_uri TEXT NOT NULL, path TEXT NOT NULL, accepted INTEGER NOT NULL, "
+        "PRIMARY KEY (track_uri, path))"
+    )
+    # Dedup now respects versions: unhide remixes the old rule marked as duplicates.
+    _recompute_duplicates(conn)
+
+
+# Append only. PRAGMA user_version holds how many of these a database has had.
+_MIGRATIONS = [_v1_base_schema, _v2_isrc_and_decisions]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    def version() -> int:
+        return conn.execute("PRAGMA user_version").fetchone()[0]
+
+    if version() >= len(_MIGRATIONS):
+        return
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        # Read again under the lock: another thread may have just migrated.
+        for number, migration in enumerate(_MIGRATIONS[version():], version() + 1):
+            migration(conn)
+            conn.execute(f"PRAGMA user_version = {number}")
 
 
 def _connect(db_path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
-    conn.executescript(_SCHEMA)
     _migrate(conn)
     return conn
 
@@ -46,22 +69,24 @@ def _rank_for_path(path: str) -> int:
 
 
 def _recompute_duplicates(conn: sqlite3.Connection) -> None:
-    """Mark lower-quality duplicates within groups sharing (norm_title, norm_artist)."""
-    rows = conn.execute("SELECT path, title, artist FROM tracks").fetchall()
-
-    # group by normalized key → list of (rank, path)
-    groups: dict[tuple[str, str], list[tuple[int, str]]] = {}
-    for row in rows:
-        key = (normalize(row["title"]), normalize(row["artist"]))
-        groups.setdefault(key, []).append((_rank_for_path(row["path"]), row["path"]))
+    """Mark lower-quality copies: same title, artist and version, and about the same length."""
+    groups: dict[tuple[str, str, str], list[sqlite3.Row]] = {}
+    for row in conn.execute("SELECT path, title, artist, duration FROM tracks"):
+        groups.setdefault(track_key(row["title"], row["artist"]), []).append(row)
 
     conn.execute("UPDATE tracks SET duplicate = 0")
     for members in groups.values():
-        if len(members) < 2:
-            continue
-        members.sort(key=lambda x: x[0], reverse=True)  # best rank first
-        for _, path in members[1:]:
-            conn.execute("UPDATE tracks SET duplicate = 1 WHERE path = ?", (path,))
+        members.sort(key=lambda r: _rank_for_path(r["path"]), reverse=True)  # best first
+        kept: list[float] = []  # lengths of the files that stay visible
+        for row in members:
+            length = row["duration"]
+            if any(
+                not length or not other or abs(length - other) <= DURATION_TOLERANCE_S
+                for other in kept
+            ):
+                conn.execute("UPDATE tracks SET duplicate = 1 WHERE path = ?", (row["path"],))
+            else:
+                kept.append(length)
 
 
 def sync(db_path: Path, tracks: Iterator[LocalTrack], show_progress: bool = True) -> dict[str, int]:
@@ -80,15 +105,18 @@ def sync(db_path: Path, tracks: Iterator[LocalTrack], show_progress: bool = True
         seen.add(key)
         if key not in existing:
             conn.execute(
-                "INSERT INTO tracks (path, title, artist, album, mtime, duration) "
-                "VALUES (?,?,?,?,?,?)",
-                (key, track.title, track.artist, track.album, track.mtime, track.duration),
+                "INSERT INTO tracks (path, title, artist, album, mtime, duration, isrc) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (key, track.title, track.artist, track.album, track.mtime, track.duration,
+                 track.isrc),
             )
             stats["added"] += 1
         elif existing[key] != track.mtime:
             conn.execute(
-                "UPDATE tracks SET title=?, artist=?, album=?, mtime=?, duration=? WHERE path=?",
-                (track.title, track.artist, track.album, track.mtime, track.duration, key),
+                "UPDATE tracks SET title=?, artist=?, album=?, mtime=?, duration=?, isrc=? "
+                "WHERE path=?",
+                (track.title, track.artist, track.album, track.mtime, track.duration,
+                 track.isrc, key),
             )
             stats["updated"] += 1
 
@@ -131,6 +159,7 @@ def _row_to_track(r: sqlite3.Row) -> LocalTrack:
         mtime=r["mtime"],
         duration=r["duration"],
         duplicate=bool(r["duplicate"]),
+        isrc=r["isrc"],
     )
 
 
@@ -149,3 +178,30 @@ def duplicate_tracks(db_path: Path) -> list[LocalTrack]:
     rows = conn.execute("SELECT * FROM tracks WHERE duplicate = 1").fetchall()
     conn.close()
     return [_row_to_track(r) for r in rows]
+
+
+def save_decision(db_path: Path, track_uri: str, path: str | Path, *, accepted: bool) -> None:
+    """Remember that a file is (or is not) the given playlist track."""
+    if not track_uri:
+        raise ValueError("A decision needs a track uri.")
+    conn = _connect(db_path)
+    with conn:
+        if accepted:  # a track has at most one confirmed file
+            conn.execute(
+                "DELETE FROM decisions WHERE track_uri = ? AND accepted = 1", (track_uri,)
+            )
+        conn.execute(
+            "INSERT OR REPLACE INTO decisions (track_uri, path, accepted) VALUES (?,?,?)",
+            (track_uri, str(path), int(accepted)),
+        )
+    conn.close()
+
+
+def load_decisions(db_path: Path) -> dict[str, dict[str, bool]]:
+    """Return {track uri: {file path: accepted}}."""
+    conn = _connect(db_path)
+    decisions: dict[str, dict[str, bool]] = {}
+    for row in conn.execute("SELECT track_uri, path, accepted FROM decisions"):
+        decisions.setdefault(row["track_uri"], {})[row["path"]] = bool(row["accepted"])
+    conn.close()
+    return decisions

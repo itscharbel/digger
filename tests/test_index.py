@@ -1,11 +1,15 @@
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from digger.library.index import (
     _connect,
     all_tracks,
     duplicate_tracks,
     get_last_scanned,
+    load_decisions,
+    save_decision,
     sync,
 )
 from digger.library.models import LocalTrack
@@ -46,6 +50,17 @@ def test_dedup_keeps_highest_format_rank(tmp_path):
     assert len(dups) == 1 and dups[0].path.suffix == ".mp3"
 
 
+def test_files_of_clearly_different_length_are_not_duplicates(tmp_path):
+    db = tmp_path / "index.db"
+    sync(db, iter([
+        _track("/m/short.flac", "Zap (Original Mix) (Dirty) 148", "Leopard77", duration=175.0),
+        _track("/m/full.mp3", "Zap (Original Mix)", "Leopard77", duration=227.0),
+        _track("/m/copy.ogg", "Zap", "Leopard77", duration=228.0),
+        _track("/m/unknown.ogg", "Zap", "Leopard77", duration=0.0),
+    ]))
+    assert {t.path.name for t in duplicate_tracks(db)} == {"copy.ogg", "unknown.ogg"}
+
+
 def test_duration_round_trip(tmp_path):
     db = tmp_path / "index.db"
     sync(db, iter([_track("/m/a.flac", "A", "X", duration=212.5)]))
@@ -82,3 +97,61 @@ def test_migration_adds_duration_column(tmp_path):
     conn.close()
     assert "duration" in cols
     assert all_tracks(db)[0].duration == 0.0
+
+
+def test_isrc_round_trip(tmp_path):
+    db = tmp_path / "index.db"
+    track = _track("/m/a.flac", "A", "X")
+    track.isrc = "USUM70900001"
+    sync(db, iter([track]))
+    assert all_tracks(db)[0].isrc == "USUM70900001"
+
+
+def test_upgrade_keeps_rows_and_rereads_tags_on_next_scan(tmp_path):
+    """Rows from before the ISRC column must pick it up although the file is unchanged."""
+    db = tmp_path / "old.db"
+    conn = sqlite3.connect(db)
+    conn.executescript(
+        "CREATE TABLE tracks (path TEXT PRIMARY KEY, title TEXT NOT NULL, "
+        "artist TEXT NOT NULL, album TEXT NOT NULL, mtime REAL NOT NULL, "
+        "duration REAL NOT NULL DEFAULT 0, duplicate INTEGER NOT NULL DEFAULT 0);"
+        "INSERT INTO tracks VALUES ('/m/o.flac', 'Strobe', 'X', '', 1.0, 5.0, 0);"
+        "INSERT INTO tracks VALUES ('/m/r.mp3', 'Strobe (Y Remix)', 'X', '', 1.0, 5.0, 1);"
+    )
+    conn.close()
+
+    # The remix was wrongly hidden by the old dedup: visible again without a rescan.
+    assert len(all_tracks(db)) == 2
+
+    rescanned = _track("/m/o.flac", "Strobe", "X", mtime=1.0)
+    rescanned.isrc = "USUM70900001"
+    sync(db, iter([rescanned]))
+    assert all_tracks(db)[0].isrc == "USUM70900001"
+
+
+def test_decisions_survive_a_rescan(tmp_path):
+    db = tmp_path / "index.db"
+    save_decision(db, "uri:1", "/m/a.mp3", accepted=True)
+    save_decision(db, "uri:1", "/m/b.mp3", accepted=False)
+    sync(db, iter([]))
+    assert load_decisions(db) == {"uri:1": {"/m/a.mp3": True, "/m/b.mp3": False}}
+
+
+def test_accepting_another_file_replaces_the_first(tmp_path):
+    db = tmp_path / "index.db"
+    save_decision(db, "uri:1", "/m/a.mp3", accepted=True)
+    save_decision(db, "uri:1", "/m/b.mp3", accepted=True)
+    assert load_decisions(db) == {"uri:1": {"/m/b.mp3": True}}
+
+
+def test_changing_your_mind_overwrites(tmp_path):
+    db = tmp_path / "index.db"
+    save_decision(db, "uri:1", "/m/a.mp3", accepted=True)
+    save_decision(db, "uri:1", "/m/a.mp3", accepted=False)
+    assert load_decisions(db) == {"uri:1": {"/m/a.mp3": False}}
+
+
+def test_decision_needs_a_track_uri(tmp_path):
+    """Tracks without a uri would all share one decision."""
+    with pytest.raises(ValueError):
+        save_decision(tmp_path / "index.db", "", "/m/a.mp3", accepted=True)

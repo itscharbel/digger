@@ -12,23 +12,30 @@ from digger.library.models import LocalTrack
 
 log = logging.getLogger(__name__)
 
-AUDIO_EXTENSIONS = {".mp3", ".flac", ".ogg", ".m4a", ".wav"}
+AUDIO_EXTENSIONS = {".mp3", ".flac", ".ogg", ".m4a", ".wav", ".aiff", ".aif"}
 
 
-def _read_tags(path: Path) -> tuple[str, str, str, float]:
-    """Return (title, artist, album, duration_s) from mutagen, zeros on failure."""
+def _read_tags(path: Path) -> tuple[str, str, str, float, str]:
+    """Return (title, artist, album, duration_s, isrc) from mutagen, zeros on failure."""
     try:
         tags = MutagenFile(path, easy=True)
         if tags is None:
-            return "", "", "", 0.0
-        title = (tags.get("title") or [""])[0].strip()
-        artist = (tags.get("artist") or [""])[0].strip()
-        album = (tags.get("album") or [""])[0].strip()
+            return "", "", "", 0.0, ""
+
+        def first(name: str, id3_frame: str) -> str:
+            # mutagen has no "easy" names for WAV and AIFF: those expose raw ID3 frames.
+            values = tags.get(name) or tags.get(id3_frame) or [""]
+            return str(values[0]).strip()
+
+        title = first("title", "TIT2")
+        artist = first("artist", "TPE1")
+        album = first("album", "TALB")
         info = getattr(tags, "info", None)
         duration = float(getattr(info, "length", 0.0) or 0.0)
-        return title, artist, album, duration
+        isrc = first("isrc", "TSRC")
+        return title, artist, album, duration, isrc
     except Exception:
-        return "", "", "", 0.0
+        return "", "", "", 0.0, ""
 
 
 def _parse_stem(stem: str) -> tuple[str, str]:
@@ -65,11 +72,12 @@ def scan_dirs(
             if on_progress:
                 on_progress(done, total)
             continue
-        title, artist, album, duration = _read_tags(path)
+        title, artist, album, duration, isrc = _read_tags(path)
         if not title:
             title, artist = _parse_stem(path.stem)
         if on_progress:
             on_progress(done, total)
         yield LocalTrack(
-            path=path, title=title, artist=artist, album=album, mtime=mtime, duration=duration
+            path=path, title=title, artist=artist, album=album, mtime=mtime, duration=duration,
+            isrc=isrc,
         )

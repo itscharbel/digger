@@ -139,10 +139,18 @@ def run_match(
     on_progress: ProgressFn = None,
 ) -> list:
     """Match Spotify tracks against the local index. Returns list[MatchResult]."""
-    from digger.library.index import all_tracks
+    from digger.library.index import all_tracks, load_decisions
     from digger.matcher.engine import match_tracks
 
     local = local_tracks if local_tracks is not None else all_tracks(settings.db_path)
+    decisions = load_decisions(settings.db_path) if settings.db_path.exists() else {}
+
+    # A file the user confirmed stays available even when dedup hides it.
+    accepted = {path for files in decisions.values() for path, ok in files.items() if ok}
+    hidden = accepted - {str(t.path) for t in local}
+    if hidden:
+        everything = all_tracks(settings.db_path, primary_only=False)
+        local = [*local, *(t for t in everything if str(t.path) in hidden)]
 
     def _match_progress(done: int, total: int) -> None:
         _emit(on_progress, stage="match", done=done, total=total)
@@ -152,4 +160,5 @@ def run_match(
         local,
         threshold=settings.match_threshold,
         on_progress=_match_progress,
+        decisions=decisions,
     )

@@ -466,8 +466,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/download/auto")
     def download_auto(body: dict):
+        from digger.domain.track import Track as SpotifyTrack
         from digger.slskd.downloader import _safe_best_match
-        from digger.spotify.models import SpotifyTrack
 
         items = body.get("tracks") or []
         playlist_name = body.get("playlist_name") or None

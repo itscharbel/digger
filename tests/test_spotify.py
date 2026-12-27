@@ -15,6 +15,13 @@ def test_track_from_item_accepts_both_shapes(key):
     assert spc._track_from_item({key: _track()}).title == "T"
 
 
+def test_track_from_item_fills_source_isrc_and_version():
+    track = spc._track_from_item({"item": _track(
+        name="Strobe - Dimension Remix", external_ids={"isrc": "USUM70900001"})})
+    assert (track.source, track.isrc, track.version) == ("spotify", "USUM70900001", "Dimension Remix")
+    assert track.title == "Strobe - Dimension Remix"
+
+
 @pytest.mark.parametrize("entry", [
     {"item": None},
     {"track": None},

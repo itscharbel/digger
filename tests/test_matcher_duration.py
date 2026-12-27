@@ -1,12 +1,12 @@
 from pathlib import Path
 
+from digger.domain.track import Track
 from digger.library.models import LocalTrack
 from digger.matcher.engine import match_tracks
-from digger.spotify.models import SpotifyTrack
 
 
 def _sp(title, artist, duration_ms=0):
-    return SpotifyTrack(title=title, artists=(artist,), album="", duration_ms=duration_ms,
+    return Track(title=title, artists=(artist,), album="", duration_ms=duration_ms,
                         uri=f"spotify:track:{title}")
 
 

@@ -6,7 +6,8 @@ import spotipy
 from spotipy.oauth2 import CacheFileHandler, SpotifyOAuth
 
 from digger.config import Settings
-from digger.spotify.models import SpotifyTrack
+from digger.domain.track import Track
+from digger.matcher.normalizer import parse_title
 
 _SCOPES = "user-library-read playlist-read-private playlist-read-collaborative"
 
@@ -50,23 +51,26 @@ def _build_sp(settings: Settings) -> spotipy.Spotify:
     return spotipy.Spotify(auth_manager=auth, requests_timeout=15, retries=3)
 
 
-def _track_from_item(item: dict | None) -> SpotifyTrack | None:
+def _track_from_item(item: dict | None) -> Track | None:
     """Parse a playlist/saved entry; the track is under ``item`` (new) or ``track`` (old)."""
     if not item or item.get("is_local"):
         return None
     track = item.get("item") or item.get("track")
     if not track or track.get("is_local") or track.get("type") == "episode":
         return None
-    return SpotifyTrack(
+    return Track(
         title=track["name"],
         artists=tuple(a["name"] for a in track["artists"]),
         album=track["album"]["name"],
         duration_ms=track["duration_ms"],
         uri=track["uri"],
+        source="spotify",
+        isrc=(track.get("external_ids") or {}).get("isrc") or "",
+        version=parse_title(track["name"]).version,
     )
 
 
-def fetch_playlist(url: str, settings: Settings) -> Iterator[SpotifyTrack]:
+def fetch_playlist(url: str, settings: Settings) -> Iterator[Track]:
     sp = _build_sp(settings)
     results = sp.playlist_items(url)
     while results:
@@ -77,7 +81,7 @@ def fetch_playlist(url: str, settings: Settings) -> Iterator[SpotifyTrack]:
         results = sp.next(results) if results["next"] else None
 
 
-def fetch_liked_songs(settings: Settings) -> Iterator[SpotifyTrack]:
+def fetch_liked_songs(settings: Settings) -> Iterator[Track]:
     sp = _build_sp(settings)
     results = sp.current_user_saved_tracks(limit=50)
     while results:

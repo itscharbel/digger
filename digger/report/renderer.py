@@ -37,17 +37,21 @@ def render_report(results: list[MatchResult], duplicates: list[LocalTrack] | Non
         t.add_column("Spotify Track", style="yellow", no_wrap=False)
         t.add_column("Best Local Match", style="dim", no_wrap=False)
         t.add_column("Score", justify="right", style="yellow")
+        t.add_column("Why", style="dim", no_wrap=False)
         for r in uncertain:
             local_str = _short_path(r.local_track) if r.local_track else "—"
-            t.add_row(str(r.spotify_track), local_str, f"{r.score:.0f}")
+            why = r.candidates[0].reason if r.candidates else ""
+            t.add_row(str(r.spotify_track), local_str, f"{r.score:.0f}", why)
         console.print(t)
 
     if unmatched:
         t = Table(title="Unmatched — not found locally", box=box.SIMPLE_HEAD, show_lines=False)
         t.add_column("Spotify Track", style="red", no_wrap=False)
         t.add_column("Artists", style="dim", no_wrap=False)
+        t.add_column("Closest files you own", style="dim", no_wrap=False)
         for r in unmatched:
-            t.add_row(r.spotify_track.title, ", ".join(r.spotify_track.artists))
+            owned = "\n".join(f"{_short_path(c.local_track)} ({c.reason})" for c in r.candidates)
+            t.add_row(r.spotify_track.title, ", ".join(r.spotify_track.artists), owned)
         console.print(t)
 
     if duplicates:

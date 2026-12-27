@@ -4,12 +4,15 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class SpotifyTrack:
+class Track:
     title: str
     artists: tuple[str, ...]
     album: str
     duration_ms: int
     uri: str
+    source: str = ""
+    isrc: str = ""
+    version: str = ""  # e.g. "Dimension Remix"; title keeps the full original text
 
     @property
     def primary_artist(self) -> str:

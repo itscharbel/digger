@@ -184,8 +184,8 @@ def test_soundcloud_search_requires_query(tmp_path):
 
 def test_fetch_playlist_returns_spotify_tracks(monkeypatch):
     import digger.soundcloud.downloader as mod
+    from digger.domain.track import Track
     from digger.soundcloud.downloader import fetch_playlist
-    from digger.spotify.models import SpotifyTrack
 
     entries = [
         {"title": "Track 1", "uploader": "DJ X", "url": "https://sc.com/1", "duration": 240, "_type": "url"},
@@ -203,7 +203,7 @@ def test_fetch_playlist_returns_spotify_tracks(monkeypatch):
 
     tracks = fetch_playlist("https://soundcloud.com/djx/sets/myset")
     assert len(tracks) == 2
-    assert all(isinstance(t, SpotifyTrack) for t in tracks)
+    assert all(isinstance(t, Track) for t in tracks)
     assert tracks[0].title == "Track 1"
     assert tracks[0].primary_artist == "DJ X"
     assert tracks[0].duration_ms == 240_000
@@ -271,10 +271,10 @@ def test_match_endpoint_accepts_soundcloud_without_spotify_creds(tmp_path, monke
     s.client_secret = ""
 
     def fake_collect(settings, playlists=(), liked_songs=False, *, on_progress=None):
-        from digger.spotify.models import SpotifyTrack
+        from digger.domain.track import Track
         if on_progress:
             on_progress({"stage": "soundcloud", "event": "loaded", "count": 1})
-        return [SpotifyTrack(title="T", artists=("A",), album="", duration_ms=0, uri="u")]
+        return [Track(title="T", artists=("A",), album="", duration_ms=0, uri="u")]
 
     monkeypatch.setattr(core_mod, "collect_spotify_tracks", fake_collect)
 

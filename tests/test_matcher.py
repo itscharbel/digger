@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 
+from digger.domain.track import Track
 from digger.library.models import LocalTrack
 from digger.matcher.engine import match_tracks
-from digger.spotify.models import SpotifyTrack
 
 FIXTURES = Path(__file__).parent / "fixtures" / "sample_tracks.json"
 
@@ -11,7 +11,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "sample_tracks.json"
 def load_fixtures():
     data = json.loads(FIXTURES.read_text())
     spotify = [
-        SpotifyTrack(
+        Track(
             title=t["title"],
             artists=tuple(t["artists"]),
             album=t["album"],

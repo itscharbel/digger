@@ -2,8 +2,8 @@ from pathlib import Path
 
 import digger.core as core
 from digger.config import Settings
+from digger.domain.track import Track
 from digger.library.models import LocalTrack
-from digger.spotify.models import SpotifyTrack
 
 
 def _settings(tmp_path):
@@ -16,15 +16,32 @@ def _settings(tmp_path):
 
 def test_run_match_with_supplied_local(tmp_path):
     s = _settings(tmp_path)
-    sp = [SpotifyTrack("Creep", ("Radiohead",), "", 0, "uri:1")]
+    sp = [Track("Creep", ("Radiohead",), "", 0, "uri:1")]
     local = [LocalTrack(Path("/m/creep.mp3"), "Creep", "Radiohead", "", 1.0)]
     results = core.run_match(s, sp, local)
     assert len(results) == 1 and results[0].status == "matched"
 
 
+def test_run_match_honours_a_saved_decision_for_a_hidden_duplicate(tmp_path):
+    from digger.library.index import all_tracks, save_decision, sync
+
+    s = _settings(tmp_path)
+    sync(s.db_path, iter([
+        LocalTrack(Path("/m/creep.flac"), "Creep", "Radiohead", "", 1.0),
+        LocalTrack(Path("/m/creep.mp3"), "Creep", "Radiohead", "", 1.0),
+    ]))
+    save_decision(s.db_path, "uri:1", "/m/creep.mp3", accepted=True)
+    sp = [Track("Creep", ("Radiohead",), "", 0, "uri:1")]
+
+    # The CLI passes the visible tracks itself; the web lets run_match load them.
+    for local in (None, all_tracks(s.db_path)):
+        [result] = core.run_match(s, sp, local)
+        assert result.local_track.path == Path("/m/creep.mp3")
+
+
 def test_collect_spotify_dedups(tmp_path, monkeypatch):
     s = _settings(tmp_path)
-    track = SpotifyTrack("A", ("B",), "", 0, "uri:dup")
+    track = Track("A", ("B",), "", 0, "uri:dup")
 
     import digger.spotify.client as spc
     monkeypatch.setattr(spc, "fetch_playlist", lambda url, settings: iter([track, track]))

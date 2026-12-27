@@ -6,8 +6,8 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 
+from digger.domain.track import Track
 from digger.slskd.client import SlskdClient
-from digger.spotify.models import SpotifyTrack
 
 console = Console()
 
@@ -98,7 +98,7 @@ def _format_size(size: int) -> str:
 
 
 def best_match(
-    track: SpotifyTrack,
+    track: Track,
     client: SlskdClient,
     format_pref: str = "any",
     min_bitrate: int = 0,
@@ -111,7 +111,7 @@ def best_match(
 
 
 def download_auto(
-    tracks: list[SpotifyTrack],
+    tracks: list[Track],
     client: SlskdClient,
     format_pref: str = "any",
     min_bitrate: int = 0,
@@ -159,7 +159,7 @@ def download_auto(
 
 
 def _safe_best_match(
-    track: SpotifyTrack,
+    track: Track,
     client: SlskdClient,
     format_pref: str = "any",
     min_bitrate: int = 0,
@@ -172,7 +172,7 @@ def _safe_best_match(
         return None, str(exc)
 
 
-def download_interactive(tracks: list[SpotifyTrack], client: SlskdClient) -> None:
+def download_interactive(tracks: list[Track], client: SlskdClient) -> None:
     if not tracks:
         console.print("[dim]No tracks to download.[/dim]")
         return

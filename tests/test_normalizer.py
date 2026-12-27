@@ -18,8 +18,17 @@ from digger.matcher.normalizer import normalize
     ("God Only Knows (2015 Remaster)", "god only knows"),
     # ALL CAPS with feat
     ("SONG FEAT. ARTIST", "song"),
-    # Accented chars: NFC normalized + lowercased
-    ("Ágætis byrjun", "ágætis byrjun"),
+    # Accents stripped, composed or decomposed
+    ("Ágætis byrjun", "agætis byrjun"),
+    ("Beyonce\u0301", "beyonce"),
+    # Arabic: alef forms, alef maqsura, ta marbuta, tatweel, vowel marks
+    ("أإآا", "اااا"),
+    ("ليلى", "ليلي"),
+    ("قهوة", "قهوه"),
+    ("حـــب", "حب"),
+    ("مُحَمَّد", "محمد"),
+    # Marks that are letters in other scripts survive
+    ("ガ", "ガ"),
     # Hyphens within words preserved
     ("Lo-fi beats", "lo-fi beats"),
     # Extra whitespace collapsed
