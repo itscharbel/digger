@@ -119,10 +119,10 @@ def match(
     max_age: int,
 ) -> None:
     """Fetch Spotify tracks and match against the local index."""
-    from digger.report.renderer import render_report
+    from digger.cli.render import render_report
+    from digger.services import library
     from digger.services.match import collect_spotify_tracks, run_match
     from digger.services.scan import smart_scan
-    from digger.storage.tracks import all_tracks, duplicate_tracks
 
     if not playlist and not liked_songs:
         raise click.UsageError("Provide at least one --playlist URL or --liked-songs.")
@@ -139,7 +139,7 @@ def match(
         confirm=_confirm, on_progress=_cli_progress,
     )
 
-    local = all_tracks(settings.db_path)
+    local = library.tracks(settings)
     if not local:
         raise click.ClickException(
             "Local index is empty. Run `digger scan <dir>` first or set LIBRARY_DIRS."
@@ -151,7 +151,7 @@ def match(
         raise click.ClickException("No Spotify tracks fetched.")
 
     results = run_match(settings, sp_tracks, local)
-    dups = duplicate_tracks(settings.db_path) if show_duplicates else None
+    dups = library.duplicates(settings) if show_duplicates else None
     render_report(results, duplicates=dups)
 
 
@@ -180,12 +180,12 @@ def download(
     max_age: int,
 ) -> None:
     """Match tracks then queue unmatched ones via slskd (interactive by default)."""
-    from digger.acquire.soulseek.downloader import download_interactive
-    from digger.report.renderer import render_report
+    from digger.cli.picker import download_interactive
+    from digger.cli.render import render_report
     from digger.services import acquire as dl
+    from digger.services import library
     from digger.services.match import collect_spotify_tracks, run_match
     from digger.services.scan import smart_scan
-    from digger.storage.tracks import all_tracks
 
     if not playlist and not liked_songs:
         raise click.UsageError("Provide at least one --playlist URL or --liked-songs.")
@@ -208,7 +208,7 @@ def download(
         confirm=_confirm, on_progress=_cli_progress,
     )
 
-    local = all_tracks(settings.db_path)
+    local = library.tracks(settings)
     if not local:
         raise click.ClickException(
             "Local index is empty. Run `digger scan <dir>` first or set LIBRARY_DIRS."
@@ -279,19 +279,18 @@ def _auto_download(tracks: list, client) -> None:
 @click.option("--all", "include_duplicates", is_flag=True, default=False, help="Include duplicate files")
 def export(fmt: str, db: str | None, include_duplicates: bool) -> None:
     """Export the local index to digger-library.csv or digger-library.json."""
-    from digger.export.library import write_file
-    from digger.storage.tracks import all_tracks
+    from digger.services import library
 
     settings = Settings()
     if db:
         settings.db_path = Path(db).expanduser()
 
-    tracks = all_tracks(settings.db_path, primary_only=not include_duplicates)
+    tracks = library.tracks(settings, include_duplicates)
     if not tracks:
         raise click.ClickException("Index is empty. Run `digger scan` first.")
 
     out = Path(f"digger-library.{fmt}")
-    write_file(tracks, out, fmt)
+    library.export_file(tracks, out, fmt)
 
     console.print(f"[green]Exported {len(tracks)} tracks →[/green] {out}")
 
@@ -320,7 +319,7 @@ def serve(host: str, port: int, no_open: bool, no_slskd: bool) -> None:
 
     # Auto-start the download engine if configured, so it's ready when the page loads.
     if not no_slskd and settings.slskd_managed and settings.slsk_username and settings.slsk_password:
-        from digger.acquire.soulseek.manager import SlskdError
+        from digger.services.acquire import SlskdError
 
         def _boot_engine() -> None:
             try:
@@ -350,8 +349,8 @@ def slskd() -> None:
 @slskd.command("start")
 def slskd_start() -> None:
     """Download (if needed) and start the slskd engine."""
-    from digger.acquire.soulseek.manager import SlskdError, SlskdManager
     from digger.config import ConfigError
+    from digger.services.acquire import SlskdError, SlskdManager
 
     settings = Settings()
     mgr = SlskdManager(settings)
@@ -374,7 +373,7 @@ def slskd_start() -> None:
 @slskd.command("stop")
 def slskd_stop() -> None:
     """Stop the slskd engine started by digger."""
-    from digger.acquire.soulseek.manager import SlskdManager
+    from digger.services.acquire import SlskdManager
 
     SlskdManager(Settings()).stop()
     console.print("[green]Stopped.[/green]")
@@ -383,7 +382,7 @@ def slskd_stop() -> None:
 @slskd.command("status")
 def slskd_status_cmd() -> None:
     """Show slskd engine status."""
-    from digger.acquire.soulseek.manager import SlskdManager
+    from digger.services.acquire import SlskdManager
 
     status = SlskdManager(Settings()).status()
     state = "running" if status["running"] else "stopped"
@@ -396,7 +395,7 @@ def slskd_status_cmd() -> None:
 @slskd.command("install")
 def slskd_install() -> None:
     """Pre-download the slskd binary without starting it."""
-    from digger.acquire.soulseek.manager import SlskdError, SlskdManager
+    from digger.services.acquire import SlskdError, SlskdManager
 
     try:
         path = SlskdManager(Settings()).ensure_binary()

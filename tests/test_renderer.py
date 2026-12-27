@@ -2,7 +2,7 @@ from pathlib import Path
 
 from rich.console import Console
 
-import digger.report.renderer as renderer
+import digger.cli.render as renderer
 from digger.domain.local import LocalTrack
 from digger.domain.track import Track
 from digger.matching.engine import match_tracks
