@@ -20,8 +20,18 @@ _MARKS_RE = re.compile("[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u0
 _LETTERS = str.maketrans({"ٱ": "ا", "ى": "ي", "ی": "ي", "ک": "ك", "ة": "ه", "ـ": None})
 
 
+# Titles come from the internet. Several patterns here take quadratic time on very long
+# input or long runs of spaces, so every entry point goes through _tidy first.
+_MAX_LENGTH = 512
+
+
+def _tidy(text: str) -> str:
+    return " ".join(text.split())[:_MAX_LENGTH].rstrip()
+
+
 def normalize(text: str) -> str:
     """Return a normalized, comparable string for fuzzy matching."""
+    text = _tidy(text)
     if not text:
         return ""
     text = _MARKS_RE.sub("", unicodedata.normalize("NFKD", text)).translate(_LETTERS)
@@ -93,6 +103,7 @@ def parse_title(raw: str) -> ParsedTitle:
     """
     # ponytail: an untagged "Artist - Song Remix" file reads as version "Song Remix" of
     # "Artist", since it looks just like "Song - Someone Remix". Needs a tag to tell apart.
+    raw = _tidy(raw)
     cleaned = _DJ_SUFFIX_RE.sub("", _URL_RE.sub("", raw))
     versions: list[str] = []
     featured: list[str] = []
@@ -139,7 +150,7 @@ def parse_title(raw: str) -> ParsedTitle:
 
     title = _MULTI_SPACE_RE.sub(" ", title).strip()
     if not title:  # nothing but a version: treat it as the title
-        return ParsedTitle(raw.strip(), "", ())
+        return ParsedTitle(raw, "", ())
     return ParsedTitle(title, " ".join(versions), tuple(featured))
 
 

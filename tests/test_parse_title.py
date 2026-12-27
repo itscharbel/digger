@@ -1,6 +1,8 @@
+import time
+
 import pytest
 
-from digger.matcher.normalizer import parse_title, skeleton, version_key
+from digger.matcher.normalizer import normalize, parse_title, skeleton, version_key
 
 
 @pytest.mark.parametrize("raw, title, version, featured", [
@@ -87,3 +89,17 @@ def test_skeleton_tells_different_words_apart():
 
 def test_skeleton_keeps_plain_numbers():
     assert skeleton("Part 2") != skeleton("Part 3")
+
+
+@pytest.mark.parametrize("hostile", [
+    "a" + " " * 12_000 + "b",
+    "a feat x" + " " * 12_000 + "b",
+    "(" * 6_000 + "a" + ")" * 6_000,
+    "a." * 6_000,
+], ids=["spaces", "feat", "brackets", "unbroken"])
+@pytest.mark.parametrize("function", [parse_title, normalize])
+def test_hostile_titles_stay_fast(function, hostile):
+    """Titles come from the internet: no regex may go quadratic on them."""
+    start = time.perf_counter()
+    function(hostile)
+    assert time.perf_counter() - start < 0.25
