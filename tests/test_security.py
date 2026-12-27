@@ -69,3 +69,36 @@ def test_private_soundcloud_links_are_not_logged(web, monkeypatch, caplog):
     with pytest.raises(RuntimeError):
         source.fetch_playlist("https://soundcloud.com/a/sets/b/s-SeCrEt?secret_token=s-SeCrEt")
     assert "SeCrEt" not in caplog.text
+
+
+def test_spotify_callback_needs_the_state_this_browser_started_with(web, monkeypatch):
+    """Otherwise another site could connect digger to the attacker's Spotify account."""
+    client, settings = web
+    settings.client_id = "id"
+    exchanged = []
+
+    class FakeOAuth:
+        def get_authorize_url(self, state=None):
+            return f"https://accounts.spotify.com/authorize?state={state}"
+
+        def get_access_token(self, code, as_dict=False):
+            exchanged.append(code)
+
+    monkeypatch.setattr("digger.services.spotify_auth.build_oauth", lambda *a, **k: FakeOAuth())
+
+    def callback(**params):
+        r = client.get("/api/spotify/callback", params=params, follow_redirects=False)
+        return r.headers["location"]
+
+    assert callback(code="forged") == "/?spotify=error"
+    login = client.get("/api/spotify/login", follow_redirects=False)
+    state = login.headers["location"].split("state=")[1]
+    assert len(state) >= 32
+    assert callback(code="forged", state="guess") == "/?spotify=error"
+    assert exchanged == []
+
+    login = client.get("/api/spotify/login", follow_redirects=False)
+    state = login.headers["location"].split("state=")[1]
+    assert callback(code="real", state=state) == "/?spotify=ok"
+    assert callback(code="replay", state=state) == "/?spotify=error"  # single use
+    assert exchanged == ["real"]
