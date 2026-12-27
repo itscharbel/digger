@@ -100,7 +100,7 @@ cp .env.example .env
 |---|---|---|
 | `SPOTIPY_CLIENT_ID` | Spotify app client ID | *(required for Spotify)* |
 | `SPOTIPY_CLIENT_SECRET` | Spotify app client secret | *(required for Spotify)* |
-| `SPOTIPY_REDIRECT_URI` | OAuth redirect URI (must match your Spotify app) | `http://localhost:8888/callback` |
+| `SPOTIPY_REDIRECT_URI` | OAuth redirect URI (must match your Spotify app) | `http://127.0.0.1:8888/callback` |
 | `LIBRARY_DIRS` | Comma-separated directories to scan | *(none)* |
 | `DB_PATH` | SQLite index location | `~/.digger/index.db` |
 | `MATCH_THRESHOLD` | Fuzzy match threshold (0–100) | `85` |

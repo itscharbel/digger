@@ -37,3 +37,9 @@ def test_fetch_playlist_uses_playlist_items(monkeypatch):
 
     monkeypatch.setattr(spc, "_build_sp", lambda s: FakeSpotify())
     assert [t.title for t in spc.fetch_playlist("u", Settings())] == ["T", "U"]
+
+
+def test_default_redirect_uri_is_loopback_ip(monkeypatch):
+    """Spotify rejects `localhost` redirect URIs."""
+    monkeypatch.delenv("SPOTIPY_REDIRECT_URI", raising=False)
+    assert Settings().redirect_uri == "http://127.0.0.1:8888/callback"

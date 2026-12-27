@@ -18,7 +18,7 @@ class Settings:
     client_id: str = field(default_factory=lambda: os.environ.get("SPOTIPY_CLIENT_ID", ""))
     client_secret: str = field(default_factory=lambda: os.environ.get("SPOTIPY_CLIENT_SECRET", ""))
     redirect_uri: str = field(
-        default_factory=lambda: os.environ.get("SPOTIPY_REDIRECT_URI", "http://localhost:8888/callback")
+        default_factory=lambda: os.environ.get("SPOTIPY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
     )
     library_dirs: list[Path] = field(default_factory=list)
     db_path: Path = field(
