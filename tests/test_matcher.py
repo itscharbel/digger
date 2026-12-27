@@ -3,7 +3,7 @@ from pathlib import Path
 
 from digger.domain.local import LocalTrack
 from digger.domain.track import Track
-from digger.matcher.engine import match_tracks
+from digger.matching.engine import match_tracks
 
 FIXTURES = Path(__file__).parent / "fixtures" / "sample_tracks.json"
 

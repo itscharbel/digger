@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from digger.domain.local import DURATION_TOLERANCE_S, FORMAT_RANK, LocalTrack
-from digger.matcher.normalizer import track_key
+from digger.text.normalizer import track_key
 
 
 def _v1_base_schema(conn: sqlite3.Connection) -> None:

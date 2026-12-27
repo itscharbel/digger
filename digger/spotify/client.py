@@ -7,7 +7,7 @@ from spotipy.oauth2 import CacheFileHandler, SpotifyOAuth
 
 from digger.config import Settings
 from digger.domain.track import Track
-from digger.matcher.normalizer import parse_title
+from digger.text.normalizer import parse_title
 
 _SCOPES = "user-library-read playlist-read-private playlist-read-collaborative"
 

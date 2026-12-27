@@ -7,7 +7,7 @@ from rapidfuzz import fuzz, process
 from digger.domain.local import DURATION_TOLERANCE_S, LocalTrack
 from digger.domain.match import Candidate, MatchResult, Status
 from digger.domain.track import Track
-from digger.matcher.normalizer import artist_names, script, skeleton, track_key
+from digger.text.normalizer import artist_names, script, skeleton, track_key
 
 _STATUS_ORDER = {"matched": 0, "uncertain": 1, "unmatched": 2}
 

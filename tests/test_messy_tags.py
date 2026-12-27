@@ -9,7 +9,7 @@ import pytest
 
 from digger.domain.local import LocalTrack
 from digger.domain.track import Track
-from digger.matcher.engine import match_tracks
+from digger.matching.engine import match_tracks
 
 FILES = {
     "samra-kobalt": ("Samra (DJ Kobalt remix)", "Cedar Circuit"),

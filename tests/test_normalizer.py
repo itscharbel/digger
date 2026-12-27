@@ -1,6 +1,6 @@
 import pytest
 
-from digger.matcher.normalizer import normalize
+from digger.text.normalizer import normalize
 
 
 @pytest.mark.parametrize("raw, expected", [

@@ -5,7 +5,7 @@ from rich.console import Console
 import digger.report.renderer as renderer
 from digger.domain.local import LocalTrack
 from digger.domain.track import Track
-from digger.matcher.engine import match_tracks
+from digger.matching.engine import match_tracks
 
 
 def test_report_shows_the_owned_original_and_reason_for_a_missing_remix(monkeypatch):

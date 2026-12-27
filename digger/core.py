@@ -140,7 +140,7 @@ def run_match(
 ) -> list:
     """Match Spotify tracks against the local index. Returns list[MatchResult]."""
     from digger.library.index import all_tracks, load_decisions
-    from digger.matcher.engine import match_tracks
+    from digger.matching.engine import match_tracks
 
     local = local_tracks if local_tracks is not None else all_tracks(settings.db_path)
     decisions = load_decisions(settings.db_path) if settings.db_path.exists() else {}

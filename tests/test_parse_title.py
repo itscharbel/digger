@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from digger.matcher.normalizer import normalize, parse_title, skeleton, version_key
+from digger.text.normalizer import normalize, parse_title, skeleton, version_key
 
 
 @pytest.mark.parametrize("raw, title, version, featured", [

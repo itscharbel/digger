@@ -61,7 +61,7 @@ def fetch_playlist(url: str, settings=None, on_progress=None) -> list:
     individual resolution attempts for any entries that only resolved to a numeric track ID.
     """
     from digger.domain.track import Track
-    from digger.matcher.normalizer import parse_title
+    from digger.text.normalizer import parse_title
 
     if yt_dlp is None:
         raise RuntimeError(
