@@ -26,7 +26,7 @@ def router(ctx: Context) -> APIRouter:
         def target(on_progress):
             return ctx.manager.start(on_progress=on_progress)
 
-        return {"job_id": ctx.jobs.start(target).id}
+        return {"job_id": ctx.jobs.start("engine", target)}
 
     @api.post("/api/slskd/stop")
     def slskd_stop():

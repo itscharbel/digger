@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 
 from digger.config import ConfigError
 from digger.services import match as matching
 from digger.services import scan as scanning
 from digger.web.context import Context
-from digger.web.jobs import sse
 from digger.web.payloads import results_payload
 from digger.web.schemas import MatchRequest
+from digger.web.sse import sse
 
 
 def router(ctx: Context) -> APIRouter:
@@ -25,7 +25,7 @@ def router(ctx: Context) -> APIRouter:
         def target(on_progress):
             return scanning.scan_library(settings, on_progress=on_progress)
 
-        return {"job_id": ctx.jobs.start(target).id}
+        return {"job_id": ctx.jobs.start("scan", target)}
 
     @api.post("/api/match")
     def match(body: MatchRequest):
@@ -46,13 +46,16 @@ def router(ctx: Context) -> APIRouter:
             )
             return results_payload(matching.run_match(settings, tracks, on_progress=on_progress))
 
-        return {"job_id": ctx.jobs.start(target).id}
+        return {"job_id": ctx.jobs.start("match", target)}
+
+    @api.get("/api/jobs/running")
+    def running():
+        return {"jobs": ctx.jobs.running()}
 
     @api.get("/api/events/{job_id}")
-    def events(job_id: str):
-        job = ctx.jobs.get(job_id)
-        if job is None:
+    def events(job_id: str, last_event_id: int = Header(0)):
+        if ctx.jobs.get(job_id) is None:
             raise HTTPException(404, "Unknown job.")
-        return sse(job)
+        return sse(ctx.jobs, job_id, last_event_id)
 
     return api

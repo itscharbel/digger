@@ -19,6 +19,7 @@ def create_app(config: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        ctx.jobs.recover()
         yield
         ctx.manager.stop()  # stop a managed engine when the UI exits
 

@@ -11,6 +11,7 @@ from digger.storage.db import connect, recompute_duplicates
 
 def sync(db_path: Path, tracks: Iterator[LocalTrack], show_progress: bool = True) -> dict[str, int]:
     """Incrementally update the index. Returns counts of added/updated/removed rows."""
+    tracks = list(tracks)  # read all tags before taking the write lock
     conn = connect(db_path)
     stats = {"added": 0, "updated": 0, "removed": 0}
 

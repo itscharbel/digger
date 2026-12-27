@@ -5,15 +5,15 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from digger.config import Settings
+from digger.jobs.runner import JobRunner
 from digger.services import acquire as dl
 from digger.services.organize import DownloadOrganizer
-from digger.web.jobs import JobRegistry
 
 
 class Context:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.jobs = JobRegistry()
+        self.jobs = JobRunner(settings.db_path)
         self.manager = dl.SlskdManager(settings)
         self.organizer = DownloadOrganizer(settings)
         self._client = None

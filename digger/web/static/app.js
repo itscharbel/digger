@@ -193,6 +193,19 @@ async function rescan() {
 
 // ---- match ----------------------------------------------------------------
 
+const onMatchEvent = (ev) => {
+  if (ev.stage === "match")
+    setProgress(ev.done, ev.total, `Matching… ${ev.done}/${ev.total}`);
+  else if (ev.stage === "spotify" && ev.event === "loaded")
+    setProgress(0, 1, `${ev.count} tracks loaded`);
+  else if (ev.stage === "soundcloud" && ev.event === "track")
+    setProgress(ev.done, ev.total, `Loading SoundCloud… ${ev.done}/${ev.total}`);
+  else if (ev.stage === "soundcloud" && ev.event === "resolving")
+    setProgress(0, 1, `Resolving ${ev.count} private track IDs…`);
+  else if (ev.stage === "soundcloud" && ev.event === "loaded")
+    setProgress(0, 1, `${ev.count} SoundCloud tracks loaded`);
+};
+
 async function runMatch() {
   const url = $("playlist").value.trim();
   const liked = $("liked").checked;
@@ -216,18 +229,7 @@ async function runMatch() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const result = await runJob(job_id, (ev) => {
-      if (ev.stage === "match")
-        setProgress(ev.done, ev.total, `Matching… ${ev.done}/${ev.total}`);
-      else if (ev.stage === "spotify" && ev.event === "loaded")
-        setProgress(0, 1, `${ev.count} tracks loaded`);
-      else if (ev.stage === "soundcloud" && ev.event === "track")
-        setProgress(ev.done, ev.total, `Loading SoundCloud… ${ev.done}/${ev.total}`);
-      else if (ev.stage === "soundcloud" && ev.event === "resolving")
-        setProgress(0, 1, `Resolving ${ev.count} private track IDs…`);
-      else if (ev.stage === "soundcloud" && ev.event === "loaded")
-        setProgress(0, 1, `${ev.count} SoundCloud tracks loaded`);
-    });
+    const result = await runJob(job_id, onMatchEvent);
     renderResults(result);
   } catch (e) {
     toast("Match failed: " + e.message);
@@ -730,5 +732,28 @@ const params = new URLSearchParams(location.search);
 if (params.get("spotify") === "ok") toast("Spotify connected ✓");
 if (params.get("spotify") === "error") toast("Spotify connection failed");
 if (params.has("spotify")) history.replaceState({}, "", "/");
+
+// A refresh must not lose a running job: pick it up and replay its progress.
+async function resumeJobs() {
+  const { jobs } = await api("/api/jobs/running");
+  for (const { id, kind } of jobs) {
+    showProgress(`Resuming ${kind}…`);
+    try {
+      const result = await runJob(id, (ev) => {
+        if (kind === "match") onMatchEvent(ev);
+        else if (ev.done != null) setProgress(ev.done, ev.total, `${kind}… ${ev.done}/${ev.total}`);
+      });
+      if (kind === "match") renderResults(result);
+      else toast(`Finished: ${kind}`);
+      await refreshStatus();
+    } catch (e) {
+      toast(`${kind} failed: ${e.message}`);
+    } finally {
+      hideProgress();
+    }
+  }
+}
+
+resumeJobs().catch(() => {});
 
 refreshStatus();

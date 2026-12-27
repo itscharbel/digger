@@ -70,7 +70,7 @@ def router(ctx: Context) -> APIRouter:
                 ctx.organizer.maybe_start(batch_id)
             return counts
 
-        return {"job_id": ctx.jobs.start(target).id}
+        return {"job_id": ctx.jobs.start("download", target)}
 
     @api.get("/api/soundcloud/search")
     def soundcloud_search(query: str):
@@ -92,6 +92,6 @@ def router(ctx: Context) -> APIRouter:
             return str(dl.download_soundcloud(
                 settings, url, dest_dir, body.playlist_name or None, on_progress))
 
-        return {"job_id": ctx.jobs.start(target).id}
+        return {"job_id": ctx.jobs.start("soundcloud", target)}
 
     return api

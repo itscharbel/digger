@@ -36,8 +36,19 @@ def _v2_isrc_and_decisions(conn: sqlite3.Connection) -> None:
     recompute_duplicates(conn)
 
 
+def _v3_jobs(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "CREATE TABLE jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL, "
+        "result TEXT, error TEXT, created REAL NOT NULL)"
+    )
+    conn.execute(
+        "CREATE TABLE job_events (job_id TEXT NOT NULL, seq INTEGER NOT NULL, "
+        "data TEXT NOT NULL, PRIMARY KEY (job_id, seq))"
+    )
+
+
 # Append only. PRAGMA user_version holds how many of these a database has had.
-_MIGRATIONS = [_v1_base_schema, _v2_isrc_and_decisions]
+_MIGRATIONS = [_v1_base_schema, _v2_isrc_and_decisions, _v3_jobs]
 
 
 def _migrate(conn: sqlite3.Connection) -> None:
