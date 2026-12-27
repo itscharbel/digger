@@ -4,15 +4,9 @@ from pathlib import Path
 import pytest
 
 from digger.domain.local import LocalTrack
-from digger.library.index import (
-    _connect,
-    all_tracks,
-    duplicate_tracks,
-    get_last_scanned,
-    load_decisions,
-    save_decision,
-    sync,
-)
+from digger.storage.db import connect
+from digger.storage.decisions import load_decisions, save_decision
+from digger.storage.tracks import all_tracks, duplicate_tracks, get_last_scanned, sync
 
 
 def _track(path, title, artist, mtime=1.0, duration=0.0, album="A"):
@@ -92,7 +86,7 @@ def test_migration_adds_duration_column(tmp_path):
     conn.close()
 
     # _connect runs the migration; the legacy row should now read duration 0.
-    conn = _connect(db)
+    conn = connect(db)
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(tracks)")}
     conn.close()
     assert "duration" in cols

@@ -36,8 +36,8 @@ def scan_library(
     on_progress: ProgressFn = None,
 ) -> dict[str, int]:
     """Scan directories and sync the index. Returns added/updated/removed counts."""
-    from digger.library.index import sync
     from digger.library.scanner import scan_dirs
+    from digger.storage.tracks import sync
 
     targets = list(dirs) if dirs else settings.library_dirs
     if not targets:
@@ -68,7 +68,7 @@ def smart_scan(
     if skip or not settings.library_dirs:
         return False
 
-    from digger.library.index import get_last_scanned
+    from digger.storage.tracks import get_last_scanned
 
     def _run() -> bool:
         scan_library(settings, show_progress=show_progress, on_progress=on_progress)
@@ -139,8 +139,9 @@ def run_match(
     on_progress: ProgressFn = None,
 ) -> list:
     """Match Spotify tracks against the local index. Returns list[MatchResult]."""
-    from digger.library.index import all_tracks, load_decisions
     from digger.matching.engine import match_tracks
+    from digger.storage.decisions import load_decisions
+    from digger.storage.tracks import all_tracks
 
     local = local_tracks if local_tracks is not None else all_tracks(settings.db_path)
     decisions = load_decisions(settings.db_path) if settings.db_path.exists() else {}

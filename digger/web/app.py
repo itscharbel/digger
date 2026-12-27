@@ -333,8 +333,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/status")
     def status():
-        from digger.library.index import all_tracks, get_last_scanned
         from digger.spotify.client import is_authenticated
+        from digger.storage.tracks import all_tracks, get_last_scanned
 
         try:
             count = len(all_tracks(settings.db_path))
@@ -693,7 +693,7 @@ def create_app(settings: Settings) -> FastAPI:
     def library_export():
         from fastapi.responses import Response
 
-        from digger.library.index import all_tracks
+        from digger.storage.tracks import all_tracks
         tracks = all_tracks(settings.db_path, primary_only=False)
         tracks.sort(key=lambda t: (t.artist.lower(), t.title.lower()))
         lines = [f"# digger library — {len(tracks)} tracks", ""]
@@ -714,7 +714,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/library")
     def library_view(q: str = "", limit: int = 200, offset: int = 0):
-        from digger.library.index import all_tracks
+        from digger.storage.tracks import all_tracks
         tracks = all_tracks(settings.db_path, primary_only=False)
         if q:
             ql = q.lower()

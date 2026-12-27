@@ -23,7 +23,8 @@ def test_run_match_with_supplied_local(tmp_path):
 
 
 def test_run_match_honours_a_saved_decision_for_a_hidden_duplicate(tmp_path):
-    from digger.library.index import all_tracks, save_decision, sync
+    from digger.storage.decisions import save_decision
+    from digger.storage.tracks import all_tracks, sync
 
     s = _settings(tmp_path)
     sync(s.db_path, iter([
@@ -70,7 +71,7 @@ def test_smart_scan_confirm_branches(tmp_path, monkeypatch):
 
     monkeypatch.setattr(core, "scan_library", fake_scan)
     # Pretend the index was scanned 10 minutes ago.
-    import digger.library.index as idx
+    import digger.storage.tracks as idx
     monkeypatch.setattr(idx, "get_last_scanned", lambda db: __import__("time").time() - 600)
 
     # confirm says no → no scan

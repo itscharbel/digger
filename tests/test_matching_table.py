@@ -6,8 +6,8 @@ import pytest
 
 from digger.domain.local import LocalTrack
 from digger.domain.track import Track
-from digger.library.index import all_tracks, duplicate_tracks, sync
 from digger.matching.engine import match_tracks
+from digger.storage.tracks import all_tracks, duplicate_tracks, sync
 
 
 def _wanted(title, artist, duration_ms=0):

@@ -104,8 +104,8 @@ def match(
 ) -> None:
     """Fetch Spotify tracks and match against the local index."""
     from digger.core import collect_spotify_tracks, run_match, smart_scan
-    from digger.library.index import all_tracks, duplicate_tracks
     from digger.report.renderer import render_report
+    from digger.storage.tracks import all_tracks, duplicate_tracks
 
     if not playlist and not liked_songs:
         raise click.UsageError("Provide at least one --playlist URL or --liked-songs.")
@@ -164,10 +164,10 @@ def download(
 ) -> None:
     """Match tracks then queue unmatched ones via slskd (interactive by default)."""
     from digger.core import collect_spotify_tracks, run_match, smart_scan
-    from digger.library.index import all_tracks
     from digger.report.renderer import render_report
     from digger.slskd.client import SlskdClient, SlskdError
     from digger.slskd.downloader import download_auto, download_interactive
+    from digger.storage.tracks import all_tracks
 
     if not playlist and not liked_songs:
         raise click.UsageError("Provide at least one --playlist URL or --liked-songs.")
@@ -239,7 +239,7 @@ def export(fmt: str, db: str | None, include_duplicates: bool) -> None:
     import csv
     import json
 
-    from digger.library.index import all_tracks
+    from digger.storage.tracks import all_tracks
 
     settings = Settings()
     if db:
