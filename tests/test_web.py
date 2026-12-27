@@ -90,7 +90,7 @@ def test_slskd_start_job(client, monkeypatch):
     s.slsk_username = "alice"
     s.slsk_password = "pw"
 
-    import digger.slskd.manager as mgr_mod
+    import digger.acquire.soulseek.manager as mgr_mod
 
     def fake_start(self, on_progress=None):
         if on_progress:
@@ -130,8 +130,8 @@ def test_serve_shares_one_slskd_manager(monkeypatch):
     import uvicorn
     from click.testing import CliRunner
 
+    import digger.acquire.soulseek.manager as mgr_mod
     import digger.cli as cli
-    import digger.slskd.manager as mgr_mod
 
     s = Settings()
     s.slskd_managed, s.slsk_username, s.slsk_password = True, "u", "p"

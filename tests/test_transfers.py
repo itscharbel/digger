@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import digger.slskd.client as client_mod
-from digger.slskd.client import SlskdClient
-from digger.web.app import _flatten_transfers, _normalize_transfer
+import digger.acquire.soulseek.client as client_mod
+from digger.acquire.soulseek.client import SlskdClient
+from digger.acquire.soulseek.transfers import flatten_transfers as _flatten_transfers
+from digger.acquire.soulseek.transfers import normalize_transfer as _normalize_transfer
 
 # ---- helpers reused from test_slskd.py ----------------------------------------
 
@@ -179,7 +180,7 @@ def test_transfers_endpoint_graceful_on_unreachable(tmp_path):
 def test_transfers_endpoint_normalizes_response(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    import digger.slskd.client as cm
+    import digger.acquire.soulseek.client as cm
     from digger.config import Settings
     from digger.web.app import create_app
 

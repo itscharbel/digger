@@ -3,9 +3,9 @@ import zipfile
 
 import pytest
 
+from digger.acquire.soulseek import manager as mgr_mod
+from digger.acquire.soulseek.manager import SlskdError, SlskdManager, asset_name
 from digger.config import ConfigError, Settings
-from digger.slskd import manager as mgr_mod
-from digger.slskd.manager import SlskdError, SlskdManager, asset_name
 
 
 def _settings(tmp_path, **over):

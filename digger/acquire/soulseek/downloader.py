@@ -6,8 +6,8 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 
+from digger.acquire.soulseek.client import SlskdClient
 from digger.domain.track import Track
-from digger.slskd.client import SlskdClient
 
 console = Console()
 

@@ -163,10 +163,10 @@ def download(
     max_age: int,
 ) -> None:
     """Match tracks then queue unmatched ones via slskd (interactive by default)."""
+    from digger.acquire.soulseek.client import SlskdClient, SlskdError
+    from digger.acquire.soulseek.downloader import download_auto, download_interactive
     from digger.core import collect_spotify_tracks, run_match, smart_scan
     from digger.report.renderer import render_report
-    from digger.slskd.client import SlskdClient, SlskdError
-    from digger.slskd.downloader import download_auto, download_interactive
     from digger.storage.tracks import all_tracks
 
     if not playlist and not liked_songs:
@@ -277,7 +277,7 @@ def serve(host: str, port: int, no_open: bool, no_slskd: bool) -> None:
 
     # Auto-start the download engine if configured, so it's ready when the page loads.
     if not no_slskd and settings.slskd_managed and settings.slsk_username and settings.slsk_password:
-        from digger.slskd.manager import SlskdError
+        from digger.acquire.soulseek.manager import SlskdError
 
         def _boot_engine() -> None:
             try:
@@ -307,8 +307,8 @@ def slskd() -> None:
 @slskd.command("start")
 def slskd_start() -> None:
     """Download (if needed) and start the slskd engine."""
+    from digger.acquire.soulseek.manager import SlskdError, SlskdManager
     from digger.config import ConfigError
-    from digger.slskd.manager import SlskdError, SlskdManager
 
     settings = Settings()
     mgr = SlskdManager(settings)
@@ -331,7 +331,7 @@ def slskd_start() -> None:
 @slskd.command("stop")
 def slskd_stop() -> None:
     """Stop the slskd engine started by digger."""
-    from digger.slskd.manager import SlskdManager
+    from digger.acquire.soulseek.manager import SlskdManager
 
     SlskdManager(Settings()).stop()
     console.print("[green]Stopped.[/green]")
@@ -340,7 +340,7 @@ def slskd_stop() -> None:
 @slskd.command("status")
 def slskd_status_cmd() -> None:
     """Show slskd engine status."""
-    from digger.slskd.manager import SlskdManager
+    from digger.acquire.soulseek.manager import SlskdManager
 
     status = SlskdManager(Settings()).status()
     state = "running" if status["running"] else "stopped"
@@ -353,7 +353,7 @@ def slskd_status_cmd() -> None:
 @slskd.command("install")
 def slskd_install() -> None:
     """Pre-download the slskd binary without starting it."""
-    from digger.slskd.manager import SlskdError, SlskdManager
+    from digger.acquire.soulseek.manager import SlskdError, SlskdManager
 
     try:
         path = SlskdManager(Settings()).ensure_binary()

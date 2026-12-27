@@ -1,8 +1,8 @@
 import pytest
 
-import digger.slskd.client as client_mod
-from digger.slskd.client import SlskdClient, SlskdError
-from digger.slskd.downloader import _build_rank_table, _flatten_results
+import digger.acquire.soulseek.client as client_mod
+from digger.acquire.soulseek.client import SlskdClient, SlskdError
+from digger.acquire.soulseek.downloader import _build_rank_table, _flatten_results
 
 
 class FakeResponse:
@@ -153,7 +153,7 @@ def test_build_rank_table_boosts_pref():
 
 
 def test_build_rank_table_any_unchanged():
-    from digger.slskd.downloader import _DEFAULT_FORMAT_RANK
+    from digger.acquire.soulseek.downloader import _DEFAULT_FORMAT_RANK
     table = _build_rank_table("any")
     assert table == _DEFAULT_FORMAT_RANK
 
@@ -166,8 +166,8 @@ def test_download_auto_falls_back_to_soundcloud(tmp_path, monkeypatch):
 
     from fastapi.testclient import TestClient
 
-    import digger.slskd.downloader as dl_mod
-    import digger.soundcloud.downloader as sc_mod
+    import digger.acquire.soulseek.downloader as dl_mod
+    import digger.acquire.soundcloud as sc_mod
     from digger.config import Settings
     from digger.web.app import create_app
 

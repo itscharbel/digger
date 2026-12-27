@@ -28,6 +28,7 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
+from digger.acquire.soulseek.transfers import flatten_transfers
 from digger.config import ConfigError, Settings
 
 logger = logging.getLogger(__name__)
@@ -42,64 +43,7 @@ def _safe_name(name: str) -> str:
 
 _STATIC = Path(__file__).parent / "static"
 
-# --------------------------------------------------------------------------- transfers
-
-_TRANSFER_STATE_MAP = {
-    "None": "Queued",
-    "Requested": "Queued",
-    "Initializing": "Queued",
-    "Queued": "Queued",
-    "InProgress": "InProgress",
-    "Completed": "Completed",
-    "Succeeded": "Completed",
-    "Errored": "Errored",
-    "TimedOut": "Errored",
-    "Cancelled": "Cancelled",
-    "Rejected": "Errored",
-}
 _AUDIO_EXTS = {".flac", ".wav", ".mp3", ".m4a", ".ogg"}
-
-
-def _normalize_transfer(file_rec: dict, username: str) -> dict:
-    """Convert a raw slskd transfer file record to a normalized dict."""
-    state_raw = str(file_rec.get("state") or "")
-    state_key = state_raw.split(",")[0].strip()
-    state = _TRANSFER_STATE_MAP.get(state_key, "Queued")
-
-    size = file_rec.get("size") or 0
-    transferred = file_rec.get("bytesTransferred") or 0
-    pct_raw = file_rec.get("percentComplete")
-    if pct_raw is not None:
-        pct = min(100, max(0, int(round(float(pct_raw)))))
-    elif size > 0:
-        pct = min(100, int(round(transferred / size * 100)))
-    else:
-        pct = 0
-
-    raw_speed = file_rec.get("averageSpeed") or 0
-    if raw_speed >= 1_000_000:
-        speed = f"{raw_speed / 1_000_000:.1f} MB/s"
-    elif raw_speed >= 1_000:
-        speed = f"{raw_speed / 1_000:.0f} KB/s"
-    elif raw_speed > 0:
-        speed = f"{raw_speed} B/s"
-    else:
-        speed = ""
-
-    filename = file_rec.get("filename") or ""
-    display = filename.replace("\\", "/").rsplit("/", 1)[-1] if filename else "?"
-    return {"display": display, "state": state, "pct": pct, "speed": speed, "username": username}
-
-
-def _flatten_transfers(raw: list[dict]) -> list[dict]:
-    """Flatten nested slskd transfer response (grouped by user+directory) to a flat list."""
-    result: list[dict] = []
-    for user_group in raw:
-        username = user_group.get("username", "?")
-        for directory in user_group.get("directories") or []:
-            for file_rec in directory.get("files") or []:
-                result.append(_normalize_transfer(file_rec, username))
-    return result
 
 
 # ----------------------------------------------------------------------- organizer
@@ -278,7 +222,7 @@ def _write_env(updates: dict[str, str]) -> None:
 def create_app(settings: Settings) -> FastAPI:
     from contextlib import asynccontextmanager
 
-    from digger.slskd.manager import SlskdManager
+    from digger.acquire.soulseek.manager import SlskdManager
 
     manager = SlskdManager(settings)
     organizer = DownloadOrganizer(settings)
@@ -297,7 +241,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     def _get_slskd():
         """Lazily build and cache an authenticated slskd client."""
-        from digger.slskd.client import SlskdClient, SlskdError
+        from digger.acquire.soulseek.client import SlskdClient, SlskdError
 
         client = state.get("slskd")
         if client is not None and client.health_check():
@@ -431,7 +375,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/search")
     def search(query: str):
-        from digger.slskd.downloader import _flatten_results
+        from digger.acquire.soulseek.downloader import _flatten_results
 
         client = _get_slskd()
         try:
@@ -460,14 +404,14 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             client = _get_slskd()
             raw = client.transfers()
-            return {"transfers": _flatten_transfers(raw)}
+            return {"transfers": flatten_transfers(raw)}
         except Exception:
             return {"transfers": []}
 
     @app.post("/api/download/auto")
     def download_auto(body: dict):
+        from digger.acquire.soulseek.downloader import _safe_best_match
         from digger.domain.track import Track as SpotifyTrack
-        from digger.slskd.downloader import _safe_best_match
 
         items = body.get("tracks") or []
         playlist_name = body.get("playlist_name") or None
@@ -528,7 +472,7 @@ def create_app(settings: Settings) -> FastAPI:
 
             sc_downloader = None
             if source in ("soundcloud", "both"):
-                from digger.soundcloud.downloader import SoundCloudDownloader
+                from digger.acquire.soundcloud import SoundCloudDownloader
                 sc_downloader = SoundCloudDownloader(settings)
 
             for i, track in enumerate(tracks, 1):
@@ -629,7 +573,7 @@ def create_app(settings: Settings) -> FastAPI:
     def soundcloud_search(query: str):
         if not query.strip():
             raise HTTPException(400, "query parameter is required.")
-        from digger.soundcloud.downloader import SoundCloudDownloader
+        from digger.acquire.soundcloud import SoundCloudDownloader
         sc = SoundCloudDownloader(settings)
         results = sc.search(query)
         return {"results": results}
@@ -649,7 +593,7 @@ def create_app(settings: Settings) -> FastAPI:
         playlist_name = body.get("playlist_name") or None
 
         def target(on_progress):
-            from digger.soundcloud.downloader import SoundCloudDownloader
+            from digger.acquire.soundcloud import SoundCloudDownloader
             sc = SoundCloudDownloader(settings)
             return str(sc.download(url, dest_dir, playlist_name=playlist_name, on_progress=on_progress))
 

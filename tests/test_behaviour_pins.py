@@ -5,8 +5,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-import digger.slskd.downloader as dl
-import digger.soundcloud.downloader as sc
+import digger.acquire.soulseek.downloader as dl
+import digger.acquire.soundcloud as sc
 from digger.config import Settings
 from digger.domain.local import LocalTrack
 from digger.storage.tracks import sync
@@ -54,7 +54,7 @@ def test_download_modes(app, monkeypatch, source, found, result, statuses):
         seen.append((fp, allowed))
         return ({"username": "u", "filename": "f.flac", "size": 1} if found else None), None
 
-    monkeypatch.setattr("digger.slskd.client.SlskdClient", lambda *a: slskd)
+    monkeypatch.setattr("digger.acquire.soulseek.client.SlskdClient", lambda *a: slskd)
     monkeypatch.setattr(dl, "_safe_best_match", fake_best)
     monkeypatch.setattr(sc.SoundCloudDownloader, "search", lambda self, q, limit=5: [{"url": "u"}])
     monkeypatch.setattr(sc.SoundCloudDownloader, "download", lambda self, url, dest, **k: dest)

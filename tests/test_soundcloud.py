@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from digger.acquire.soundcloud import SoundCloudDownloader, _safe_name
 from digger.config import Settings
-from digger.soundcloud.downloader import SoundCloudDownloader, _safe_name
 
 # ---- helpers ------------------------------------------------------------------
 
@@ -49,7 +49,7 @@ def test_search_parses_ydl_results(tmp_path, monkeypatch):
         def extract_info(self, url, download=False):
             return _ydl_info(entries)
 
-    import digger.soundcloud.downloader as mod
+    import digger.acquire.soundcloud as mod
     monkeypatch.setattr(mod, "yt_dlp", type("M", (), {"YoutubeDL": FakeYDL})())
 
     sc = SoundCloudDownloader(_settings(tmp_path))
@@ -71,7 +71,7 @@ def test_search_returns_empty_on_error(tmp_path, monkeypatch):
         def extract_info(self, url, download=False):
             raise RuntimeError("network error")
 
-    import digger.soundcloud.downloader as mod
+    import digger.acquire.soundcloud as mod
     monkeypatch.setattr(mod, "yt_dlp", type("M", (), {"YoutubeDL": FakeYDL})())
 
     sc = SoundCloudDownloader(_settings(tmp_path))
@@ -79,7 +79,7 @@ def test_search_returns_empty_on_error(tmp_path, monkeypatch):
 
 
 def test_search_without_yt_dlp(tmp_path, monkeypatch):
-    import digger.soundcloud.downloader as mod
+    import digger.acquire.soundcloud as mod
     monkeypatch.setattr(mod, "yt_dlp", None)
 
     sc = SoundCloudDownloader(_settings(tmp_path))
@@ -91,7 +91,7 @@ def test_search_without_yt_dlp(tmp_path, monkeypatch):
 # ---- download -----------------------------------------------------------------
 
 def test_download_emits_progress_events(tmp_path, monkeypatch):
-    import digger.soundcloud.downloader as mod
+    import digger.acquire.soundcloud as mod
 
     hook_ref: list = []
 
@@ -126,7 +126,7 @@ def test_download_emits_progress_events(tmp_path, monkeypatch):
 
 
 def test_download_emits_error_event_on_failure(tmp_path, monkeypatch):
-    import digger.soundcloud.downloader as mod
+    import digger.acquire.soundcloud as mod
 
     class BrokenYDL:
         def __init__(self, opts): pass
@@ -151,7 +151,7 @@ def test_download_emits_error_event_on_failure(tmp_path, monkeypatch):
 def test_soundcloud_search_endpoint(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from digger.soundcloud import downloader as sc_mod
+    from digger.acquire import soundcloud as sc_mod
     from digger.web.app import create_app
 
     s = Settings()
